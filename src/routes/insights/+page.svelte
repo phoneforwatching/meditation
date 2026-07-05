@@ -205,7 +205,8 @@
     <div class="space-y-3">
       {#if data.insights.bestMoodType}
         <div
-          class="rounded-2xl bg-gradient-to-r from-sage/10 via-white to-cream p-4 border border-sage/20"
+          class="rounded-2xl bg-gradient-to-r from-sage/10 via-white to-cream p-4 border border-sage/20 opacity-0 animate-fade-in-up animate-fill-both"
+          style="animation-delay: 0ms; animation-duration: 420ms"
         >
           <p class="text-sm text-slate">
             {$t("insights.insightMoodType")}
@@ -219,7 +220,8 @@
 
       {#if data.insights.busiestWeekday !== null}
         <div
-          class="rounded-2xl bg-gradient-to-r from-sage/10 via-white to-cream p-4 border border-sage/20"
+          class="rounded-2xl bg-gradient-to-r from-sage/10 via-white to-cream p-4 border border-sage/20 opacity-0 animate-fade-in-up animate-fill-both"
+          style="animation-delay: 80ms; animation-duration: 420ms"
         >
           <p class="text-sm text-slate">
             {$t("insights.insightBusiestDay")}
@@ -232,7 +234,8 @@
 
       {#if data.insights.bestTimeOfDay}
         <div
-          class="rounded-2xl bg-gradient-to-r from-sage/10 via-white to-cream p-4 border border-sage/20"
+          class="rounded-2xl bg-gradient-to-r from-sage/10 via-white to-cream p-4 border border-sage/20 opacity-0 animate-fade-in-up animate-fill-both"
+          style="animation-delay: 160ms; animation-duration: 420ms"
         >
           <p class="text-sm text-slate">
             {timeBucketIcons[data.insights.bestTimeOfDay] || ""}
@@ -267,9 +270,10 @@
         {$t("stats.meditationTypes")}
       </h2>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        {#each data.moodByType as item}
+        {#each data.moodByType as item, i}
           <div
-            class="rounded-xl bg-white border border-earth/10 p-3 text-center shadow-sm"
+            class="rounded-xl bg-white border border-earth/10 p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md opacity-0 animate-fade-in-up animate-fill-both"
+            style="animation-delay: {i * 55}ms; animation-duration: 380ms"
           >
             <p class="text-lg">{getTypeIcon(item.sessionType)}</p>
             <p class="text-xs font-medium text-slate mt-1">

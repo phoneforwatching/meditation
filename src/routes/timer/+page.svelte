@@ -11,6 +11,7 @@
   import * as Card from "$lib/components/ui/card";
   import { Progress } from "$lib/components/ui/progress";
   import { Badge } from "$lib/components/ui/badge";
+  import CompletionBloom from "$lib/components/CompletionBloom.svelte";
 
   // Music options
   const musicOptions = [
@@ -638,12 +639,7 @@
   {:else if completed}
     <!-- Completion Screen -->
     <div class="space-y-6" in:scale={{ duration: 400, start: 0.9 }}>
-      <div class="relative">
-        <div class="text-8xl mb-4 animate-pulse-soft">✨</div>
-        <div
-          class="absolute inset-0 bg-primary/5 rounded-full blur-3xl -z-10"
-        ></div>
-      </div>
+      <CompletionBloom emoji="✨" />
 
       <div class="space-y-2">
         <h1 class="text-3xl font-bold text-primary">{$t("timer.complete")}</h1>

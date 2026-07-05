@@ -42,6 +42,7 @@
   }
 
   import { onMount, onDestroy } from "svelte";
+  import { fade, fly } from "svelte/transition";
   import { supabase } from "$lib/supabaseClient";
 
   const MAX_NOTIFICATIONS = 20;
@@ -333,6 +334,8 @@
           {#if showNotifications}
             <div
               class="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border border-earth/10 overflow-hidden z-50"
+              in:fly={{ y: -8, duration: 180 }}
+              out:fade={{ duration: 140 }}
             >
               <div class="p-3 border-b border-earth/10 bg-cream/50">
                 <h3 class="font-bold text-slate text-sm">Notifications</h3>
@@ -401,6 +404,8 @@
     {#if ENABLE_SOCIAL && unreadMessageCount > 0 && $page.url.pathname !== "/chat" && !unreadPopupDismissed}
       <div
         class="bg-blue-100 border border-blue-200 text-slate p-4 rounded-xl flex justify-between items-center animate-bounce-short"
+        in:fly={{ y: -16, duration: 360 }}
+        out:fly={{ y: -16, duration: 220 }}
       >
         <div class="flex items-center gap-2">
           <span class="text-xl">📩</span>

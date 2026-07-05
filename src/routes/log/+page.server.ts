@@ -2,7 +2,29 @@ import { db } from '$lib/server/db';
 import { meditationSessions, profiles } from '$lib/server/schema';
 import { redirect, fail } from '@sveltejs/kit';
 import { broadcastNotification } from '$lib/server/notifications';
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, and, gt, isNotNull } from 'drizzle-orm';
+import { evaluateAchievements } from '$lib/achievements';
+import { getTreeStage } from '$lib/tree';
+import { formatDateKey, currentStreak } from '$lib/server/streak';
+
+// Milestone detection: compares tree stage + achievement set before vs after
+// this log entry. Only the non-empty results are forwarded to the client so
+// the dashboard can run a celebration sequence. All resolvers are pure
+// functions over stats we already compute — no schema change needed.
+function detectMilestones(before: { totalMinutes: number; totalSessions: number; streak: number; }, after: { totalMinutes: number; totalSessions: number; streak: number; }) {
+    const beforeStage = getTreeStage(before.totalMinutes);
+    const afterStage = getTreeStage(after.totalMinutes);
+    const leveledUp = afterStage.id !== beforeStage.id;
+
+    const beforeBadges = new Set(
+        evaluateAchievements(before).filter((a) => a.achieved).map((a) => a.id)
+    );
+    const unlockedIds = evaluateAchievements(after)
+        .filter((a) => a.achieved && !beforeBadges.has(a.id))
+        .map((a) => a.id);
+
+    return { leveledUp, beforeStageId: beforeStage.id, afterStageId: afterStage.id, afterStageSymbol: afterStage.symbol, unlockedIds };
+}
 
 export const actions = {
     default: async ({ request, locals }) => {
@@ -18,6 +40,28 @@ export const actions = {
         if (!duration || duration <= 0) {
             return fail(400, { error: 'Duration must be positive' });
         }
+
+        // Snapshot the user's "before" stats so we can diff tree stage + badges
+        // against the post-insert state. Reading once here is cheap and makes
+        // milestone detection exact (no subtraction heuristics).
+        const completedFilter = and(
+            eq(meditationSessions.userId, locals.user.id),
+            gt(meditationSessions.durationMinutes, 0),
+            isNotNull(meditationSessions.completedAt)
+        );
+        const [beforeAgg] = await db.select({
+            totalMinutes: sql<number>`COALESCE(SUM(${meditationSessions.durationMinutes}), 0)`,
+            totalSessions: sql<number>`COUNT(*)`,
+            days: sql<string[]>`array_agg(DISTINCT DATE(${meditationSessions.completedAt}))`
+        })
+            .from(meditationSessions)
+            .where(completedFilter);
+
+        const beforeStats = {
+            totalMinutes: Number(beforeAgg?.totalMinutes ?? 0),
+            totalSessions: Number(beforeAgg?.totalSessions ?? 0),
+            streak: currentStreak((beforeAgg?.days ?? []).filter(Boolean))
+        };
 
         await db.insert(meditationSessions).values({
             userId: locals.user.id,
@@ -38,6 +82,25 @@ export const actions = {
 
         const userName = updated?.displayName || 'Someone';
 
+        // Re-aggregate after the insert to get exact post-log streak + session
+        // count. This is the same shape as the dashboard's load(), so the
+        // celebration can't disagree with what the dashboard renders.
+        const [afterAgg] = await db.select({
+            totalSessions: sql<number>`COUNT(*)`,
+            days: sql<string[]>`array_agg(DISTINCT DATE(${meditationSessions.completedAt}))`
+        })
+            .from(meditationSessions)
+            .where(completedFilter);
+
+        const afterStats = {
+            totalMinutes: beforeStats.totalMinutes + duration,
+            totalSessions: Number(afterAgg?.totalSessions ?? beforeStats.totalSessions + 1),
+            streak: currentStreak((afterAgg?.days ?? []).filter(Boolean))
+        };
+
+        const { leveledUp, beforeStageId, afterStageId, afterStageSymbol, unlockedIds } =
+            detectMilestones(beforeStats, afterStats);
+
         // Fire-and-forget: don't block the redirect on a fan-out write.
         void broadcastNotification(
             locals.user.id,
@@ -51,6 +114,15 @@ export const actions = {
             logged: '1',
             minutes: String(duration)
         });
+        if (leveledUp) {
+            redirectParams.set('leveledUp', '1');
+            redirectParams.set('fromStage', beforeStageId);
+            redirectParams.set('toStage', afterStageId);
+            redirectParams.set('toSymbol', afterStageSymbol);
+        }
+        if (unlockedIds.length > 0) {
+            redirectParams.set('unlocked', unlockedIds.join(','));
+        }
         throw redirect(303, `/?${redirectParams.toString()}`);
     }
 };

@@ -221,7 +221,7 @@
             <button
                 on:click={sendMessage}
                 disabled={!newMessage.trim()}
-                class="min-h-11 rounded-xl bg-sage px-4 py-2 font-bold text-white transition-colors hover:bg-sage/90 disabled:cursor-not-allowed disabled:opacity-50"
+                class="min-h-11 rounded-xl bg-sage px-4 py-2 font-bold text-white transition-all hover:bg-sage/90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100"
             >
                 {$t("chat.send")}
             </button>

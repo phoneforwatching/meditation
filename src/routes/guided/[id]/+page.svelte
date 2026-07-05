@@ -6,6 +6,8 @@
   import { vibrate, HAPTIC_PATTERNS } from "$lib/haptics";
   import { locale, t } from "$lib/i18n";
   import type { PageData } from "./$types";
+  import CompletionBloom from "$lib/components/CompletionBloom.svelte";
+  import { sessionTransitionReceive as receive } from "$lib/transitions";
 
   export let data: PageData;
   $: session = data.session;
@@ -176,7 +178,11 @@
     <!-- Intro -->
     <div class="space-y-6" in:fade={{ duration: 300 }}>
       <div class="space-y-2">
-        <div class="text-5xl">{session.emoji}</div>
+        <!-- Shared-element "receive" — crossfades from the matching emoji on
+             the guided list (key = `guided-${session.id}`). -->
+        <div class="text-5xl" use:receive={{ key: `guided-${session.id}` }}>
+          {session.emoji}
+        </div>
         <h1 class="text-2xl font-bold text-slate">{session.title[lang]}</h1>
         <p class="text-slate/60 text-sm max-w-xs mx-auto">
           {session.subtitle[lang]}
@@ -220,7 +226,7 @@
   {:else if completed}
     <!-- Complete -->
     <div class="space-y-6" in:scale={{ duration: 400, start: 0.9 }}>
-      <div class="text-7xl">✨</div>
+      <CompletionBloom emoji="✨" />
       <div class="space-y-1">
         <h1 class="text-2xl font-bold text-sage">
           {$t("guided.completeTitle")}

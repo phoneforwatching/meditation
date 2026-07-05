@@ -4,9 +4,11 @@
   import { goto } from "$app/navigation";
   import { t, locale } from "$lib/i18n";
   import { onMount } from "svelte";
+  import { fade, fly } from "svelte/transition";
 
   import type { AchievementStatus } from "$lib/achievements";
   import type { PageData } from "./$types";
+  import Celebration from "$lib/components/Celebration.svelte";
 
   export let data: PageData;
 
@@ -94,6 +96,18 @@
   let showSavedToast = false;
   let savedMinutes = 0;
 
+  // Celebration overlay — driven by milestone params the log server action
+  // appends to the post-log redirect (?leveledUp, ?fromStage, ?toStage,
+  // ?toSymbol, ?unlocked). See log/+page.server.ts detectMilestones().
+  let showCelebration = false;
+  let celebrationMilestones: {
+    leveledUp: boolean;
+    fromStageId?: string;
+    toStageId?: string;
+    toSymbol?: string;
+    unlockedIds: string[];
+  } | null = null;
+
   onMount(() => {
     // First-run: send brand-new users (no sessions) into onboarding once.
     if (
@@ -112,18 +126,48 @@
     const params = new URLSearchParams(window.location.search);
     if (params.get("logged") === "1") {
       savedMinutes = Math.max(0, Number(params.get("minutes") || 0));
-      showSavedToast = true;
-      setTimeout(() => {
-        showSavedToast = false;
-      }, 3200);
+
+      // Detect milestones the server flagged. If any are present we run the
+      // celebration overlay; otherwise we fall back to the saved-minutes toast.
+      const leveledUp = params.get("leveledUp") === "1";
+      const unlockedParam = params.get("unlocked") || "";
+      const unlockedIds = unlockedParam
+        ? unlockedParam.split(",").filter(Boolean)
+        : [];
+
+      if (leveledUp || unlockedIds.length > 0) {
+        celebrationMilestones = {
+          leveledUp,
+          fromStageId: params.get("fromStage") || undefined,
+          toStageId: params.get("toStage") || undefined,
+          toSymbol: params.get("toSymbol") || undefined,
+          unlockedIds,
+        };
+        showCelebration = true;
+      } else {
+        showSavedToast = true;
+        setTimeout(() => {
+          showSavedToast = false;
+        }, 3200);
+      }
 
       params.delete("logged");
       params.delete("minutes");
+      params.delete("leveledUp");
+      params.delete("fromStage");
+      params.delete("toStage");
+      params.delete("toSymbol");
+      params.delete("unlocked");
       const query = params.toString();
       const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
       window.history.replaceState({}, "", nextUrl);
     }
   });
+
+  function dismissCelebration() {
+    showCelebration = false;
+    celebrationMilestones = null;
+  }
 
   // Get greeting based on time
   function getGreeting() {
@@ -1170,6 +1214,8 @@
       class="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-full max-w-md rounded-xl border border-sage/30 bg-white/95 px-4 py-3 shadow-xl shadow-sage/20 backdrop-blur-sm"
       role="status"
       aria-live="polite"
+      in:fly={{ y: 24, duration: 360 }}
+      out:fly={{ y: 20, duration: 280 }}
     >
       <p class="text-sm font-semibold text-sage">
         {$locale === "th"
@@ -1179,3 +1225,10 @@
     </div>
   {/if}
 </div>
+
+{#if showCelebration && celebrationMilestones}
+  <Celebration
+    milestones={celebrationMilestones}
+    onDismiss={dismissCelebration}
+  />
+{/if}

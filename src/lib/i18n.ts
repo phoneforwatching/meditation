@@ -374,6 +374,13 @@ const translations = {
             completeTitle: 'Beautifully done',
             completeDesc: 'Take a breath and notice how you feel.',
             logCta: 'Log this session'
+        },
+        celebration: {
+            levelUp: 'Your tree grew',
+            newBadge: 'New badge unlocked',
+            newBadges: 'New badges unlocked',
+            tapToContinue: 'Tap to continue',
+            minutesLogged: 'minutes of calm'
         }
     },
     th: {
@@ -747,6 +754,13 @@ const translations = {
             completeTitle: 'ทำได้ดีมาก',
             completeDesc: 'หายใจสักครั้ง แล้วสังเกตความรู้สึกของคุณ',
             logCta: 'บันทึกเซสชันนี้'
+        },
+        celebration: {
+            levelUp: 'ต้นไม้ของคุณเติบโตขึ้น',
+            newBadge: 'ปลดล็อกตราใหม่',
+            newBadges: 'ปลดล็อกตราใหม่',
+            tapToContinue: 'แตะเพื่อดำเนินการต่อ',
+            minutesLogged: 'นาทีแห่งความสงบ'
         }
     }
 };

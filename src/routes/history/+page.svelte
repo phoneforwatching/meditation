@@ -90,7 +90,7 @@
       </div>
       <a
         href="/"
-        class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-sage/10 px-3 py-2 text-sm font-semibold text-sage transition-colors hover:bg-sage/15"
+        class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-sage/10 px-3 py-2 text-sm font-semibold text-sage transition-all hover:bg-sage/15 active:scale-[0.97]"
       >
         {$t("history.back")}
       </a>
@@ -143,13 +143,13 @@
       <div class="flex gap-2 sm:col-span-2 lg:col-span-6">
         <button
           type="submit"
-          class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sage px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-sage/90"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sage px-4 py-2 text-sm font-bold text-white transition-all hover:bg-sage/90 active:scale-[0.97]"
         >
           {$t("history.apply")}
         </button>
         <a
           href="/history"
-          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate/20 bg-white px-4 py-2 text-sm font-semibold text-slate transition-colors hover:bg-slate-50"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate/20 bg-white px-4 py-2 text-sm font-semibold text-slate transition-all hover:bg-slate-50 active:scale-[0.97]"
         >
           {$t("history.clear")}
         </a>

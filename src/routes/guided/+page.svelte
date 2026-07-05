@@ -2,6 +2,7 @@
   import { fade } from "svelte/transition";
   import { locale, t } from "$lib/i18n";
   import { GUIDED_SESSIONS } from "$lib/guided";
+  import { sessionTransitionSend as send } from "$lib/transitions";
 
   $: lang = ($locale === "th" ? "th" : "en") as "th" | "en";
 </script>
@@ -18,13 +19,18 @@
   </div>
 
   <div class="space-y-3">
-    {#each GUIDED_SESSIONS as s}
+    {#each GUIDED_SESSIONS as s, i}
       <a
         href="/guided/{s.id}"
-        class="block rounded-2xl border-2 bg-gradient-to-br {s.accent} p-4 transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]"
+        class="block rounded-2xl border-2 bg-gradient-to-br {s.accent} p-4 transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] opacity-0 animate-fade-in-up animate-fill-both"
+        style="animation-delay: {i * 55}ms; animation-duration: 380ms"
       >
         <div class="flex items-center gap-4">
-          <span class="text-3xl">{s.emoji}</span>
+          <!-- Shared-element "send" — the emoji+title block crossfades into
+               the player's intro header on navigation (key matches detail). -->
+          <span class="text-3xl" use:send={{ key: `guided-${s.id}` }}>
+            {s.emoji}
+          </span>
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2">
               <h2 class="font-bold text-slate truncate">{s.title[lang]}</h2>

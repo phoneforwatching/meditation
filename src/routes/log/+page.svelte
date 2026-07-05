@@ -68,7 +68,7 @@
 </script>
 
 <div class="max-w-lg mx-auto py-8">
-  <h1 class="text-2xl font-bold text-sage mb-6 text-center">
+  <h1 class="text-2xl font-bold text-sage mb-6 text-center opacity-0 animate-fade-in-up animate-fill-both" style="animation-duration: 400ms">
     {$t("log.title")}
   </h1>
 
@@ -81,7 +81,8 @@
         loading = false;
       };
     }}
-    class="bg-white p-6 rounded-2xl shadow-sm border border-earth/10 space-y-6"
+    class="bg-white p-6 rounded-2xl shadow-sm border border-earth/10 space-y-6 opacity-0 animate-fade-in-up animate-fill-both"
+    style="animation-delay: 80ms; animation-duration: 440ms"
   >
     <!-- Duration -->
     <div class="space-y-2">
@@ -124,7 +125,7 @@
         {#each types as typeOption}
           <button
             type="button"
-            class="px-3 py-1 rounded-full text-sm border transition-colors {type ===
+            class="px-3 py-1 rounded-full text-sm border transition-all active:scale-[0.96] {type ===
             typeOption
               ? 'bg-sage text-white border-sage'
               : 'bg-white text-slate border-slate/20 hover:border-sage'}"
@@ -171,7 +172,7 @@
         {#each tagOptions as tag}
           <button
             type="button"
-            class="px-3 py-1.5 rounded-full text-sm border transition-colors flex items-center gap-1.5 {selectedTags.includes(tag)
+            class="px-3 py-1.5 rounded-full text-sm border transition-all active:scale-[0.96] flex items-center gap-1.5 {selectedTags.includes(tag)
               ? 'bg-sage/15 text-sage border-sage/30 font-medium'
               : 'bg-white text-slate/60 border-slate/20 hover:border-sage/30'}"
             on:click={() => toggleTag(tag)}
