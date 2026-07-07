@@ -26,6 +26,11 @@ function detectMilestones(before: { totalMinutes: number; totalSessions: number;
     return { leveledUp, beforeStageId: beforeStage.id, afterStageId: afterStage.id, afterStageSymbol: afterStage.symbol, unlockedIds };
 }
 
+function normalizeDay(value: string | Date) {
+    if (value instanceof Date) return formatDateKey(value);
+    return value;
+}
+
 export const actions = {
     default: async ({ request, locals }) => {
         if (!locals.user) throw redirect(302, '/login');
@@ -49,18 +54,26 @@ export const actions = {
             gt(meditationSessions.durationMinutes, 0),
             isNotNull(meditationSessions.completedAt)
         );
-        const [beforeAgg] = await db.select({
-            totalMinutes: sql<number>`COALESCE(SUM(${meditationSessions.durationMinutes}), 0)`,
-            totalSessions: sql<number>`COUNT(*)`,
-            days: sql<string[]>`array_agg(DISTINCT DATE(${meditationSessions.completedAt}))`
-        })
-            .from(meditationSessions)
-            .where(completedFilter);
+        const [beforeAggRows, beforeDayRows] = await Promise.all([
+            db.select({
+                totalMinutes: sql<number>`COALESCE(SUM(${meditationSessions.durationMinutes}), 0)`,
+                totalSessions: sql<number>`COUNT(*)`,
+            })
+                .from(meditationSessions)
+                .where(completedFilter),
+            db.select({
+                day: sql<string | Date>`DATE(${meditationSessions.completedAt})`
+            })
+                .from(meditationSessions)
+                .where(completedFilter)
+                .groupBy(sql`DATE(${meditationSessions.completedAt})`)
+        ]);
+        const [beforeAgg] = beforeAggRows;
 
         const beforeStats = {
             totalMinutes: Number(beforeAgg?.totalMinutes ?? 0),
             totalSessions: Number(beforeAgg?.totalSessions ?? 0),
-            streak: currentStreak((beforeAgg?.days ?? []).filter(Boolean))
+            streak: currentStreak(beforeDayRows.map((row) => normalizeDay(row.day)).filter(Boolean))
         };
 
         await db.insert(meditationSessions).values({
@@ -85,17 +98,25 @@ export const actions = {
         // Re-aggregate after the insert to get exact post-log streak + session
         // count. This is the same shape as the dashboard's load(), so the
         // celebration can't disagree with what the dashboard renders.
-        const [afterAgg] = await db.select({
-            totalSessions: sql<number>`COUNT(*)`,
-            days: sql<string[]>`array_agg(DISTINCT DATE(${meditationSessions.completedAt}))`
-        })
-            .from(meditationSessions)
-            .where(completedFilter);
+        const [afterAggRows, afterDayRows] = await Promise.all([
+            db.select({
+                totalSessions: sql<number>`COUNT(*)`,
+            })
+                .from(meditationSessions)
+                .where(completedFilter),
+            db.select({
+                day: sql<string | Date>`DATE(${meditationSessions.completedAt})`
+            })
+                .from(meditationSessions)
+                .where(completedFilter)
+                .groupBy(sql`DATE(${meditationSessions.completedAt})`)
+        ]);
+        const [afterAgg] = afterAggRows;
 
         const afterStats = {
             totalMinutes: beforeStats.totalMinutes + duration,
             totalSessions: Number(afterAgg?.totalSessions ?? beforeStats.totalSessions + 1),
-            streak: currentStreak((afterAgg?.days ?? []).filter(Boolean))
+            streak: currentStreak(afterDayRows.map((row) => normalizeDay(row.day)).filter(Boolean))
         };
 
         const { leveledUp, beforeStageId, afterStageId, afterStageSymbol, unlockedIds } =
