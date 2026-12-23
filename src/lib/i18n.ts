@@ -224,7 +224,17 @@ const translations = {
             flowering: { name: 'Flowering Tree', desc: 'Perfect beauty in full bloom.' },
             fruitful: { name: 'Fruitful Tree', desc: 'Giving fruits to others.' },
             ancient: { name: 'Ancient Tree', desc: 'Wisdom of ages.' },
-            sacred: { name: 'Sacred Tree', desc: 'A symbol of deep wisdom and connection.' }
+            sacred: { name: 'Sacred Tree', desc: 'A symbol of deep wisdom and connection.' },
+            clarity: { name: 'Tree of Clarity', desc: 'A mind as clear and pure as morning dew.' },
+            bodhi: { name: 'Bodhi of Wisdom', desc: 'Awareness takes deep root beyond the outer world.' },
+            crystal: { name: 'Crystal Heart Tree', desc: 'A steady, pure heart like a faceted diamond.' },
+            golden: { name: 'Golden Radiance Tree', desc: 'Radiating loving-kindness and warm light.' },
+            lotus: { name: 'Spirit Lotus Tree', desc: 'Inner stillness blooming serenely above all noise.' },
+            phoenix: { name: 'Eternal Phoenix Pine', desc: 'Timeless renewal of a peaceful spirit.' },
+            celestial: { name: 'Celestial Guardian', desc: 'In harmony with the quiet rhythm of the stars.' },
+            infinity: { name: 'Timeless Roots', desc: 'Presence grounded beyond time and space.' },
+            divine: { name: 'Radiant Wisdom Tree', desc: 'One with the gentle light of clear wisdom.' },
+            universal: { name: 'Heart of the Universe', desc: 'Boundless serenity embracing everything.' }
         },
         reminder: {
             title: 'Daily Reminder',
@@ -604,7 +614,17 @@ const translations = {
             flowering: { name: 'ต้นไม้บานสะพรั่ง', desc: 'ความงามที่สมบูรณ์แบบ' },
             fruitful: { name: 'ต้นไม้ติดผล', desc: 'ให้ผลแก่ผู้อื่น' },
             ancient: { name: 'ต้นไม้โบราณ', desc: 'ภูมิปัญญาแห่งกาลเวลา' },
-            sacred: { name: 'ต้นไม้ศักดิ์สิทธิ์', desc: 'สัญลักษณ์แห่งปัญญาและการเชื่อมโยงอันลึกซึ้ง' }
+            sacred: { name: 'ต้นไม้ศักดิ์สิทธิ์', desc: 'สัญลักษณ์แห่งปัญญาและการเชื่อมโยงอันลึกซึ้ง' },
+            clarity: { name: 'ต้นไม้แห่งความกระจ่าง', desc: 'จิตใจเริ่มใสบริสุทธิ์เหมือนหยาดน้ำค้าง' },
+            bodhi: { name: 'มหาโพธิ์แห่งปัญญา', desc: 'การตระหนักรู้หยั่งรากลึกอย่างมั่นคง' },
+            crystal: { name: 'ต้นไม้หัวใจเพชร', desc: 'จิตใจมั่นคงและบริสุทธิ์ประดุจเพชรที่เจียระไนแล้ว' },
+            golden: { name: 'พฤกษารัศมีทอง', desc: 'แผ่เมตตาและพลังบวกออกสู่ทุกสรรพสิ่ง' },
+            lotus: { name: 'ต้นบัวสถิตวิญญาณ', desc: 'ความสงบภายในที่เบ่งบานอย่างงดงาม' },
+            phoenix: { name: 'สนฟีนิกซ์นิรันดร์', desc: 'การผลิบานใหม่ของจิตใจที่เบิกบานไม่ดับสูญ' },
+            celestial: { name: 'ผู้พิทักษ์ดาราจักร', desc: 'จิตเชื่อมโยงกับความสงบของดวงดาวและจักรวาล' },
+            infinity: { name: 'รากเหง้าไร้กาลเวลา', desc: 'การดำรงอยู่ด้วยสติเหนือกาลเวลา' },
+            divine: { name: 'มหาพฤกษาแสงทิพย์', desc: 'เป็นหนึ่งเดียวกับแสงสว่างแห่งปัญญาอันสงบเย็น' },
+            universal: { name: 'หัวใจแห่งเอกภพ', desc: 'ความสงบอันไร้ขอบเขตที่เป็นหนึ่งเดียวกับทุกสรรพสิ่ง' }
         },
         reminder: {
             title: 'แจ้งเตือนรายวัน',

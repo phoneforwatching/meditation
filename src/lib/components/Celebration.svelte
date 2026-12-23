@@ -3,7 +3,7 @@
   import { fade, scale } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { t, locale } from "$lib/i18n";
-  import { getTreeStage } from "$lib/tree";
+  import { getTreeStage, getTreeStageById } from "$lib/tree";
   import { ACHIEVEMENTS } from "$lib/achievements";
   import { vibrate, HAPTIC_PATTERNS } from "$lib/haptics";
 
@@ -31,7 +31,8 @@
     return ACHIEVEMENTS.find((b) => b.id === id);
   }
 
-  // Resolve the new tree stage's localized name (used for the level-up card).
+  // Resolve the new tree stage's localized name + artwork (used for the level-up card).
+  $: newStage = getTreeStageById(milestones.toStageId);
   $: newStageName =
     milestones.toStageId
       ? $t(`tree.${milestones.toStageId}.name`)
@@ -153,9 +154,17 @@
         <!-- Old → new symbol crossfade. The from-symbol fades/scales out while
              the new one rises in, reading as a gentle morph. -->
         <div class="celebration__symbol-wrap">
-          <span class="celebration__symbol celebration__symbol--in">
-            {milestones.toSymbol ?? getTreeStage(0).symbol}
-          </span>
+          {#if newStage?.image}
+            <img
+              src={newStage.image}
+              alt={newStageName}
+              class="celebration__artwork celebration__symbol--in"
+            />
+          {:else}
+            <span class="celebration__symbol celebration__symbol--in">
+              {milestones.toSymbol ?? getTreeStage(0).symbol}
+            </span>
+          {/if}
         </div>
         <p class="celebration__eyebrow">{$t("celebration.levelUp")}</p>
         <p class="celebration__stage-name">{newStageName}</p>
@@ -306,10 +315,19 @@
 
   .celebration__symbol-wrap {
     position: relative;
-    height: 6.5rem;
+    height: 9.5rem;
     display: grid;
     place-items: center;
-    margin-bottom: 0.6rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .celebration__artwork {
+    width: 9rem;
+    height: 9rem;
+    border-radius: 999px;
+    object-fit: cover;
+    border: 3px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 12px 30px oklch(0.505 0.1 145 / 28%);
   }
 
   .celebration__symbol {

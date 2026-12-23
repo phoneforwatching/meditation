@@ -95,6 +95,7 @@
   let showCalendar = false;
   let showSavedToast = false;
   let savedMinutes = 0;
+  let showRankGallery = false;
 
   // Celebration overlay — driven by milestone params the log server action
   // appends to the post-log redirect (?leveledUp, ?fromStage, ?toStage,
@@ -330,23 +331,21 @@
               
               <!-- Tree Container -->
               <div
-                class="relative w-48 h-48 rounded-full bg-gradient-to-br from-white via-cream to-white/90 border-2 border-white/60 shadow-2xl shadow-sage/20 flex items-center justify-center group hover:scale-105 transition-all duration-500"
+                class="relative w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-cream border-4 border-white/80 shadow-2xl shadow-sage/20 flex items-center justify-center overflow-hidden group hover:scale-105 transition-all duration-500"
               >
-                <!-- Tree Symbol with Particle Effect -->
-                <span
-                  class="text-8xl transform group-hover:scale-110 transition-transform duration-500 cursor-default select-none animate-breathe"
-                >
-                  {stage.symbol}
-                </span>
-                
-                <!-- Floating Particles -->
-                <div
-                  class="absolute -top-2 -right-2 w-4 h-4 bg-sage/30 rounded-full animate-bounce-short"
-                ></div>
-                <div
-                  class="absolute -bottom-2 -left-2 w-3 h-3 bg-peach/30 rounded-full animate-bounce-short"
-                  style="animation-delay: 0.3s;"
-                ></div>
+                {#if stage.image}
+                  <img
+                    src={stage.image}
+                    alt={$t(`tree.${stage.id}.name`)}
+                    class="w-full h-full object-cover select-none transition-transform duration-700 group-hover:scale-105"
+                  />
+                {:else}
+                  <span
+                    class="text-7xl transform group-hover:scale-110 transition-transform duration-500 cursor-default select-none animate-breathe"
+                  >
+                    {stage.symbol}
+                  </span>
+                {/if}
               </div>
               
               <!-- Level Indicator -->
@@ -419,26 +418,98 @@
                   </div>
                   
                   <!-- Next Level Info -->
-                  <div class="mt-4 p-4 bg-gradient-to-r from-sage/5 to-sage/10 rounded-xl">
-                    <div class="flex items-center justify-between">
-                      <div>
-                        <p class="text-xs text-slate/50">{$t("dashboard.nextLevel")}</p>
-                        <p class="font-bold text-slate">{$t(`tree.${nextStage.id}.name`)}</p>
+                  <div class="mt-4 p-4 bg-gradient-to-r from-sage/5 to-sage/10 rounded-2xl border border-sage/15">
+                    <div class="flex items-center justify-between gap-3">
+                      <div class="flex items-center gap-3 min-w-0">
+                        {#if nextStage.image}
+                          <img
+                            src={nextStage.image}
+                            alt={$t(`tree.${nextStage.id}.name`)}
+                            class="w-14 h-14 rounded-2xl object-cover border-2 border-white shadow-sm shrink-0 bg-cream"
+                          />
+                        {:else}
+                          <div class="w-14 h-14 rounded-2xl bg-white/80 flex items-center justify-center text-2xl shrink-0">
+                            {nextStage.symbol}
+                          </div>
+                        {/if}
+                        <div class="min-w-0">
+                          <p class="text-xs text-slate/60">{$t("dashboard.nextLevel")}</p>
+                          <p class="font-bold text-slate text-base truncate">{$t(`tree.${nextStage.id}.name`)}</p>
+                        </div>
                       </div>
-                      <div class="text-right">
-                        <p class="text-xs text-slate/50">{$t("dashboard.minutesNeeded")}</p>
-                        <p class="font-bold text-sage">
-                          {stage.maxMinutes + 1 - data.totalMinutes} {$t("stats.minutes")}
+                      <div class="text-right shrink-0">
+                        <p class="text-xs text-slate/60">{$t("dashboard.minutesNeeded")}</p>
+                        <p class="font-bold text-sage text-base">
+                          {formatMinutes(stage.maxMinutes + 1 - data.totalMinutes)}
                         </p>
                       </div>
                     </div>
                   </div>
                 </div>
               {/if}
+
+              <!-- Rank Journey Gallery Toggle -->
+              <button
+                type="button"
+                on:click={() => (showRankGallery = !showRankGallery)}
+                class="mt-4 w-full min-h-11 rounded-xl border border-sage/25 bg-cream/70 hover:bg-sage/10 text-sage font-semibold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>{showRankGallery ? "ซ่อนเส้นทางระดับต้นไม้ ▲" : "ดูเส้นทางระดับต้นไม้ทั้งหมด ▼"}</span>
+              </button>
             </div>
             
           </div>
         </div>
+
+        {#if showRankGallery}
+          <div class="mt-8 pt-6 border-t border-earth/20" transition:fade={{ duration: 200 }}>
+            <h3 class="text-lg font-bold text-slate mb-4 text-center">
+              เส้นทางระดับต้นไม้ ({currentTreeLevel} / {TREE_STAGES.length})
+            </h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {#each TREE_STAGES as s, idx}
+                {@const lvl = idx + 1}
+                {@const isCurrent = s.id === stage.id}
+                {@const isUnlocked = data.totalMinutes >= s.minMinutes}
+                <div
+                  class="rounded-2xl p-3 text-center border transition-all {isCurrent
+                    ? 'bg-sage/12 border-sage ring-2 ring-sage/40 shadow-md'
+                    : isUnlocked
+                      ? 'bg-white/90 border-sage/20'
+                      : 'bg-white/55 border-earth/15 opacity-75'}"
+                >
+                  <div class="relative mx-auto w-24 h-24 rounded-2xl overflow-hidden bg-cream border border-white shadow-sm flex items-center justify-center mb-2">
+                    {#if s.image}
+                      <img
+                        src={s.image}
+                        alt={$t(`tree.${s.id}.name`)}
+                        loading="lazy"
+                        class="w-full h-full object-cover {isUnlocked ? '' : 'grayscale-[45%] opacity-85'}"
+                      />
+                    {:else}
+                      <span class="text-4xl">{s.symbol}</span>
+                    {/if}
+                    <span
+                      class="absolute top-1 left-1 px-2 py-0.5 rounded-full text-2xs font-bold {isCurrent
+                        ? 'bg-sage text-white'
+                        : isUnlocked
+                          ? 'bg-white/90 text-sage'
+                          : 'bg-slate/70 text-white'}"
+                    >
+                      Lv.{lvl}
+                    </span>
+                  </div>
+                  <p class="font-bold text-slate text-sm leading-snug">
+                    {$t(`tree.${s.id}.name`)}
+                  </p>
+                  <p class="text-xs text-slate/60 mt-0.5">
+                    {s.minMinutes.toLocaleString("th-TH")}+ นาที
+                  </p>
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/if}
       </div>
     </div>
   </section>
