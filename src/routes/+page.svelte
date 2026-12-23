@@ -95,7 +95,47 @@
   let showCalendar = false;
   let showSavedToast = false;
   let savedMinutes = 0;
-  let showRankGallery = false;
+  let rankFilter: "unlocked" | "upcoming" | "all" = "unlocked";
+
+  $: rankUnlockedAt = (data.rankUnlockedAt || {}) as Record<string, string>;
+  $: rankEntries = TREE_STAGES.map((s, idx) => {
+    const level = idx + 1;
+    const unlocked = data.totalMinutes >= s.minMinutes;
+    const isCurrent = s.id === stage.id;
+    const prevMin = idx > 0 ? TREE_STAGES[idx - 1].minMinutes : 0;
+    const span = Math.max(1, s.minMinutes - prevMin);
+    const progress = unlocked
+      ? 100
+      : Math.max(0, Math.min(99, Math.round(((data.totalMinutes - prevMin) / span) * 100)));
+    return {
+      ...s,
+      level,
+      unlocked,
+      isCurrent,
+      unlockedDate: rankUnlockedAt[s.id] || null,
+      remainingMinutes: Math.max(0, s.minMinutes - data.totalMinutes),
+      progress,
+    };
+  });
+  $: unlockedRanks = rankEntries.filter((r) => r.unlocked).reverse();
+  $: upcomingRanks = rankEntries.filter((r) => !r.unlocked);
+  $: visibleRanks =
+    rankFilter === "unlocked"
+      ? unlockedRanks
+      : rankFilter === "upcoming"
+        ? upcomingRanks
+        : rankEntries;
+  $: rankUnlockedPercent = Math.round((unlockedRanks.length / TREE_STAGES.length) * 100);
+
+  function formatThaiShortDate(isoDate: string | null) {
+    if (!isoDate) return "";
+    const d = new Date(`${isoDate}T12:00:00+07:00`);
+    return d.toLocaleDateString($locale === "th" ? "th-TH" : "en-US", {
+      day: "numeric",
+      month: "short",
+      year: "2-digit",
+    });
+  }
 
   // Celebration overlay — driven by milestone params the log server action
   // appends to the post-log redirect (?leveledUp, ?fromStage, ?toStage,
@@ -448,68 +488,17 @@
                 </div>
               {/if}
 
-              <!-- Rank Journey Gallery Toggle -->
-              <button
-                type="button"
-                on:click={() => (showRankGallery = !showRankGallery)}
-                class="mt-4 w-full min-h-11 rounded-xl border border-sage/25 bg-cream/70 hover:bg-sage/10 text-sage font-semibold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              <!-- Jump to Rank Achievements -->
+              <a
+                href="#rank-achievements"
+                class="mt-4 w-full min-h-11 rounded-xl border border-sage/25 bg-cream/70 hover:bg-sage/10 text-sage font-semibold text-sm transition-colors flex items-center justify-center gap-2"
               >
-                <span>{showRankGallery ? "ซ่อนเส้นทางระดับต้นไม้ ▲" : "ดูเส้นทางระดับต้นไม้ทั้งหมด ▼"}</span>
-              </button>
+                <span>🌳 ผ่านแล้ว {unlockedRanks.length}/{TREE_STAGES.length} ระดับ · ดูทั้งหมด ↓</span>
+              </a>
             </div>
             
           </div>
         </div>
-
-        {#if showRankGallery}
-          <div class="mt-8 pt-6 border-t border-earth/20" transition:fade={{ duration: 200 }}>
-            <h3 class="text-lg font-bold text-slate mb-4 text-center">
-              เส้นทางระดับต้นไม้ ({currentTreeLevel} / {TREE_STAGES.length})
-            </h3>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              {#each TREE_STAGES as s, idx}
-                {@const lvl = idx + 1}
-                {@const isCurrent = s.id === stage.id}
-                {@const isUnlocked = data.totalMinutes >= s.minMinutes}
-                <div
-                  class="rounded-2xl p-3 text-center border transition-all {isCurrent
-                    ? 'bg-sage/12 border-sage ring-2 ring-sage/40 shadow-md'
-                    : isUnlocked
-                      ? 'bg-white/90 border-sage/20'
-                      : 'bg-white/55 border-earth/15 opacity-75'}"
-                >
-                  <div class="relative mx-auto w-24 h-24 rounded-2xl overflow-hidden bg-cream border border-white shadow-sm flex items-center justify-center mb-2">
-                    {#if s.image}
-                      <img
-                        src={s.image}
-                        alt={$t(`tree.${s.id}.name`)}
-                        loading="lazy"
-                        class="w-full h-full object-cover {isUnlocked ? '' : 'grayscale-[45%] opacity-85'}"
-                      />
-                    {:else}
-                      <span class="text-4xl">{s.symbol}</span>
-                    {/if}
-                    <span
-                      class="absolute top-1 left-1 px-2 py-0.5 rounded-full text-2xs font-bold {isCurrent
-                        ? 'bg-sage text-white'
-                        : isUnlocked
-                          ? 'bg-white/90 text-sage'
-                          : 'bg-slate/70 text-white'}"
-                    >
-                      Lv.{lvl}
-                    </span>
-                  </div>
-                  <p class="font-bold text-slate text-sm leading-snug">
-                    {$t(`tree.${s.id}.name`)}
-                  </p>
-                  <p class="text-xs text-slate/60 mt-0.5">
-                    {s.minMinutes.toLocaleString("th-TH")}+ นาที
-                  </p>
-                </div>
-              {/each}
-            </div>
-          </div>
-        {/if}
       </div>
     </div>
   </section>
@@ -729,6 +718,144 @@
         </div>
       </div>
     </a>
+  </section>
+
+  <!-- Rank Achievements Showcase -->
+  <section
+    id="rank-achievements"
+    class="max-w-4xl mx-auto px-4 mb-12 scroll-mt-4"
+    class:opacity-0={!showAchievements}
+    class:translate-y-4={!showAchievements}
+    style="transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.25s;"
+  >
+    <div class="bg-gradient-to-r from-white/90 to-cream/70 backdrop-blur-sm rounded-3xl p-5 sm:p-6 mb-5 border border-sage/20 shadow-lg">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-slate">🌳 ความสำเร็จระดับต้นไม้</h2>
+          <p class="text-sm text-slate/65 mt-1">
+            เส้นทางที่แม่ญาผ่านมาแล้ว {unlockedRanks.length} จาก {TREE_STAGES.length} ระดับ ({rankUnlockedPercent}%)
+          </p>
+          <div class="mt-2.5 flex items-center gap-3">
+            <div class="w-44 h-2.5 bg-sage/10 rounded-full overflow-hidden">
+              <div
+                class="h-full bg-gradient-to-r from-sage via-emerald-400 to-teal-300 rounded-full transition-all duration-1000"
+                style="width: {rankUnlockedPercent}%"
+              ></div>
+            </div>
+            <span class="text-sm font-bold text-sage">Lv.{currentTreeLevel}</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            on:click={() => (rankFilter = "unlocked")}
+            class="min-h-10 px-4 py-2 rounded-full text-sm font-semibold border transition-all cursor-pointer {rankFilter === 'unlocked'
+              ? 'bg-sage text-white border-sage shadow-sm'
+              : 'bg-white text-slate/75 border-earth/25 hover:border-sage'}"
+          >
+            ✓ ผ่านแล้ว ({unlockedRanks.length})
+          </button>
+          <button
+            type="button"
+            on:click={() => (rankFilter = "upcoming")}
+            class="min-h-10 px-4 py-2 rounded-full text-sm font-semibold border transition-all cursor-pointer {rankFilter === 'upcoming'
+              ? 'bg-sage text-white border-sage shadow-sm'
+              : 'bg-white text-slate/75 border-earth/25 hover:border-sage'}"
+          >
+            🎯 ถัดไป ({upcomingRanks.length})
+          </button>
+          <button
+            type="button"
+            on:click={() => (rankFilter = "all")}
+            class="min-h-10 px-4 py-2 rounded-full text-sm font-semibold border transition-all cursor-pointer {rankFilter === 'all'
+              ? 'bg-sage text-white border-sage shadow-sm'
+              : 'bg-white text-slate/75 border-earth/25 hover:border-sage'}"
+          >
+            ทั้งหมด ({TREE_STAGES.length})
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+      {#each visibleRanks as r (r.id)}
+        <article
+          class="relative rounded-2xl p-4 border transition-all flex flex-col justify-between {r.isCurrent
+            ? 'bg-gradient-to-b from-sage/12 to-white border-sage ring-2 ring-sage/35 shadow-lg'
+            : r.unlocked
+              ? 'bg-white/95 border-sage/20 shadow-sm hover:shadow-md'
+              : 'bg-white/65 border-earth/20 opacity-85'}"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-2.5">
+              <span
+                class="px-2.5 py-0.5 rounded-full text-xs font-bold {r.isCurrent
+                  ? 'bg-sage text-white'
+                  : r.unlocked
+                    ? 'bg-sage/12 text-sage'
+                    : 'bg-slate/10 text-slate/65'}"
+              >
+                Lv.{r.level}
+              </span>
+              {#if r.isCurrent}
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-400/20 text-amber-800">
+                  ★ ปัจจุบัน
+                </span>
+              {:else if r.unlocked}
+                <span class="text-xs font-semibold text-sage">✓ ผ่านแล้ว</span>
+              {:else}
+                <span class="text-xs font-medium text-slate/50">🔒 รอปลดล็อก</span>
+              {/if}
+            </div>
+
+            <div class="mx-auto w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden bg-cream border-2 border-white shadow-sm flex items-center justify-center mb-3">
+              {#if r.image}
+                <img
+                  src={r.image}
+                  alt={$t(`tree.${r.id}.name`)}
+                  loading="lazy"
+                  class="w-full h-full object-cover {r.unlocked ? '' : 'grayscale-[45%] opacity-80'}"
+                />
+              {:else}
+                <span class="text-5xl {r.unlocked ? '' : 'opacity-60'}">{r.symbol}</span>
+              {/if}
+            </div>
+
+            <h3 class="font-bold text-slate text-base text-center leading-snug">
+              {$t(`tree.${r.id}.name`)}
+            </h3>
+            <p class="text-xs text-slate/60 text-center mt-1 line-clamp-2">
+              {$t(`tree.${r.id}.desc`)}
+            </p>
+          </div>
+
+          <div class="mt-3 pt-2.5 border-t border-earth/15 text-center">
+            {#if r.unlocked}
+              <p class="text-xs font-semibold text-sage">
+                {r.unlockedDate ? `ผ่านเมื่อ ${formatThaiShortDate(r.unlockedDate)}` : "ปลดล็อกแล้ว"}
+              </p>
+              <p class="text-xs text-slate/50 mt-0.5">
+                {r.minMinutes.toLocaleString("th-TH")}+ นาที
+              </p>
+            {:else}
+              <p class="text-xs font-semibold text-amber-700">
+                อีก {formatMinutes(r.remainingMinutes)}
+              </p>
+              <div class="mt-1.5 h-1.5 bg-sage/10 rounded-full overflow-hidden">
+                <div
+                  class="h-full bg-gradient-to-r from-sage to-emerald-400 rounded-full"
+                  style="width: {r.progress}%"
+                ></div>
+              </div>
+              <p class="text-xs text-slate/50 mt-1">
+                เป้า {r.minMinutes.toLocaleString("th-TH")} นาที
+              </p>
+            {/if}
+          </div>
+        </article>
+      {/each}
+    </div>
   </section>
 
   <!-- Achievements Section - Redesigned -->

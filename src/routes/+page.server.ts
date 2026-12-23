@@ -1,9 +1,15 @@
 import { evaluateAchievements } from '$lib/achievements';
+import { TREE_STAGES } from '$lib/tree';
 import { db } from '$lib/server/db';
 import { meditationSessions, profiles } from '$lib/server/schema';
-import { eq, desc, and, sql, gt, gte, isNotNull } from 'drizzle-orm';
+import { eq, asc, desc, and, sql, gt, gte, isNotNull } from 'drizzle-orm';
 import { redirect, fail } from '@sveltejs/kit';
 import { formatDateKey, currentStreak } from '$lib/server/streak';
+
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+function toBangkokDateKey(date: Date): string {
+    return new Date(date.getTime() + BANGKOK_OFFSET_MS).toISOString().slice(0, 10);
+}
 
 export async function load({ locals }) {
     if (!locals.user) {
@@ -27,7 +33,8 @@ export async function load({ locals }) {
         typeRows,
         recentSessions,
         profileRows,
-        weeklyMoodRows
+        weeklyMoodRows,
+        chronologicalSessions
     ] = await Promise.all([
         db.select({
             totalMinutes: sql<number>`COALESCE(SUM(${meditationSessions.durationMinutes}), 0)`,
@@ -69,8 +76,33 @@ export async function load({ locals }) {
                 completedSessionFilter,
                 gte(meditationSessions.completedAt, sevenDaysAgo),
                 isNotNull(meditationSessions.moodRating)
-            ))
+            )),
+        db.select({
+            durationMinutes: meditationSessions.durationMinutes,
+            completedAt: meditationSessions.completedAt,
+        })
+            .from(meditationSessions)
+            .where(completedSessionFilter)
+            .orderBy(asc(meditationSessions.completedAt), asc(meditationSessions.id))
     ]);
+
+    // Determine the exact Bangkok date each tree rank threshold was first crossed.
+    const rankUnlockedAt: Record<string, string> = {};
+    let runningMinutes = 0;
+    let stageCursor = 0;
+    for (const row of chronologicalSessions) {
+        if (!row.completedAt) continue;
+        runningMinutes += Number(row.durationMinutes ?? 0);
+        const dateKey = toBangkokDateKey(row.completedAt);
+        while (
+            stageCursor < TREE_STAGES.length &&
+            runningMinutes >= TREE_STAGES[stageCursor].minMinutes
+        ) {
+            rankUnlockedAt[TREE_STAGES[stageCursor].id] = dateKey;
+            stageCursor++;
+        }
+        if (stageCursor >= TREE_STAGES.length) break;
+    }
 
     const normalizeDay = (value: string | Date) => {
         if (typeof value === 'string') return value;
@@ -113,6 +145,7 @@ export async function load({ locals }) {
             totalSessions,
             streak
         }),
+        rankUnlockedAt,
         weeklyAvgMood: Number(weeklyMoodRows[0]?.avgMood ?? 0),
     };
 }
