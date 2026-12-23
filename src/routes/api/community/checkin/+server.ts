@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { dailyCheckins, profiles } from '$lib/server/schema';
-import { getSupabaseAdmin } from '$lib/server/supabaseAdmin';
+import { saveUpload } from '$lib/server/storage';
 import { broadcastNotification } from '$lib/server/notifications';
 import { validateImageUpload } from '$lib/server/upload';
 import { eq } from 'drizzle-orm';
@@ -31,29 +31,12 @@ export async function POST({ request, locals }: RequestEvent) {
             return json({ error: 'Invalid mood' }, { status: 400 });
         }
 
-        // Upload to Supabase Storage (if photo exists)
+        // Save photo to local uploads directory (if photo exists)
         let publicUrl: string | null = null;
         if (photo && photo.size > 0) {
-            const { buffer, contentType, ext } = await validateImageUpload(photo);
+            const { buffer, ext } = await validateImageUpload(photo);
             const fileName = `${locals.user.id}-${Date.now()}.${ext}`;
-
-            const supabaseAdmin = getSupabaseAdmin();
-            const { error: uploadError } = await supabaseAdmin
-                .storage
-                .from('daily-checkins')
-                .upload(fileName, buffer, { contentType, upsert: true });
-
-            if (uploadError) {
-                console.error('Supabase upload error:', uploadError);
-                throw new Error(`Failed to upload image: ${uploadError.message}`);
-            }
-
-            const { data } = supabaseAdmin
-                .storage
-                .from('daily-checkins')
-                .getPublicUrl(fileName);
-
-            publicUrl = data.publicUrl;
+            publicUrl = await saveUpload('daily-checkins', fileName, buffer);
         }
 
         // Save to DB

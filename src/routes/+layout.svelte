@@ -5,9 +5,9 @@
   import { locale, t } from "$lib/i18n";
   import { ENABLE_SOCIAL, ENABLE_LEADERBOARD } from "$lib/features";
   import { theme, applyRouteTheme } from "$lib/stores/theme";
-  import type { RealtimeChannel } from "@supabase/supabase-js";
 
   async function logout() {
+    if (!confirm("ต้องการออกจากระบบใช่ไหมคะ?")) return;
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
   }
@@ -43,14 +43,11 @@
 
   import { onMount, onDestroy } from "svelte";
   import { fade, fly } from "svelte/transition";
-  import { supabase } from "$lib/supabaseClient";
 
-  const MAX_NOTIFICATIONS = 20;
   let unreadMessageCount = 0;
   let unreadNotificationCount = 0;
   let notifications: any[] = [];
   let showNotifications = false;
-  let subscription: RealtimeChannel | null = null;
 
   let hasUnread = false;
   let unreadPopupDismissed = false;
@@ -92,14 +89,14 @@
     th: ["หายใจเข้า", "กลั้นไว้", "หายใจออก"],
   } as const;
 
-  let showLaunchScreen = true;
+  let showLaunchScreen = false;
   let launchScreenExiting = false;
   let launchStepLabel = "";
   let launchTimers: Array<ReturnType<typeof setTimeout>> = [];
 
   $: launchSubtitle =
     $locale === "th"
-      ? "กำลังเตรียมพื้นที่สงบของคุณ"
+      ? "พื้นที่สงบของแม่ญา"
       : "Preparing your calm space";
 
   function clearLaunchTimers() {
@@ -116,11 +113,18 @@
     launchTimers.push(
       setTimeout(() => {
         showLaunchScreen = false;
-      }, 520),
+      }, 320),
     );
   }
 
   function startLaunchSequence() {
+    // Show at most once per tab session and never block the login page.
+    if (isAuthPage) return;
+    try {
+      if (sessionStorage.getItem("meditation_splash_seen") === "1") return;
+      sessionStorage.setItem("meditation_splash_seen", "1");
+    } catch {}
+
     const steps = $locale === "th" ? SPLASH_STEPS.th : SPLASH_STEPS.en;
     clearLaunchTimers();
     launchScreenExiting = false;
@@ -138,64 +142,23 @@
 
     launchTimers.push(
       setTimeout(() => {
-        launchStepLabel = steps[1];
-      }, 680),
-      setTimeout(() => {
         launchStepLabel = steps[2];
-      }, 1320),
+      }, 520),
       setTimeout(() => {
         launchScreenExiting = true;
-      }, 1920),
+      }, 920),
       setTimeout(() => {
         showLaunchScreen = false;
-      }, 2480),
+      }, 1280),
     );
   }
 
   onMount(() => {
     startLaunchSequence();
-
-    // Subscribe to Supabase Realtime (notifications are social-only for now)
-    if (!ENABLE_SOCIAL) return;
-    const userId = $page.data.user?.id;
-    if (!userId) return;
-
-    subscription = supabase
-      .channel(`notifications:${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          notifications = [payload.new, ...notifications].slice(
-            0,
-            MAX_NOTIFICATIONS,
-          );
-          unreadNotificationCount += 1;
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `receiver_id=eq.${userId}`,
-        },
-        () => {
-          updateUnreadCount();
-        },
-      )
-      .subscribe();
   });
 
   onDestroy(() => {
     clearLaunchTimers();
-    if (subscription) supabase.removeChannel(subscription);
   });
 
   async function markRead(id: number) {
@@ -273,7 +236,7 @@
         />
       </div>
 
-      <h1 class="launch-title">BREATHE</h1>
+      <h1 class="launch-title">นั่งสมาธิ แม่ญา</h1>
       <p class="launch-subtitle">{launchSubtitle}</p>
 
       <div class="launch-progress" role="presentation">
@@ -295,26 +258,38 @@
   class:bg-[#0B1026]={isDarkPage}
   class:text-blue-50={isDarkPage}
 >
-  <!-- Top Nav - Changes color based on page -->
+  <!-- Top Nav - Unified with Ya Ecosystem -->
+  {#if !isAuthPage}
   <nav
-    class="p-4 flex justify-between items-center max-w-4xl mx-auto transition-colors duration-300 {isDarkPage
+    class="px-4 py-3 flex justify-between items-center gap-2 max-w-4xl mx-auto transition-colors duration-300 {isDarkPage
       ? 'bg-[#0B1026]/80 backdrop-blur-sm rounded-2xl mt-2 border border-white/10'
-      : 'bg-cream/85 backdrop-blur-sm rounded-2xl mt-2 border border-earth/10'}"
+      : 'bg-cream/90 backdrop-blur-sm rounded-2xl mt-2 border border-earth/15'}"
   >
-    <a
-      href="/"
-      class="font-bold text-xl flex items-center gap-2 transition-colors {!isDarkPage
-        ? 'text-sage'
-        : 'text-blue-200'}"
-    >
-      <img
-        src="/icon-192.png"
-        alt="Logo"
-        class="w-8 h-8 object-contain rounded-lg"
-      />
-      {$t("nav.tree")}
-    </a>
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <a
+        href="https://ya.johnsornjeeb.com"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors shrink-0 {!isDarkPage
+          ? 'bg-sage/12 text-sage hover:bg-sage/20'
+          : 'bg-white/10 text-blue-100 hover:bg-white/20'}"
+        title="กลับไปหน้าแดชบอร์ดแม่ญา"
+      >
+        ← แดชบอร์ดแม่ญา
+      </a>
+      <a
+        href="/"
+        class="font-semibold text-lg flex items-center gap-2 truncate transition-colors {!isDarkPage
+          ? 'text-sage'
+          : 'text-blue-200'}"
+      >
+        <img
+          src="/icon-192.png"
+          alt="Logo"
+          class="w-7 h-7 object-contain rounded-lg shrink-0"
+        />
+        <span class="hidden sm:inline">{$t("nav.tree")}</span>
+      </a>
+    </div>
+    <div class="flex items-center gap-3 shrink-0">
       {#if $page.data.user && !isAuthPage}
         {#if ENABLE_SOCIAL}
         <!-- Notification Bell -->
@@ -381,15 +356,15 @@
 
         <a
           href="/settings/profile"
-          class="text-xl hover:scale-110 transition-transform"
-          title="Profile Settings"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-sage/10 transition-colors text-lg"
+          title="ตั้งค่าโปรไฟล์และเป้าหมาย"
         >
           👤
         </a>
         <button
           on:click={logout}
-          class="text-sm font-semibold transition-colors {!isDarkPage
-            ? 'text-slate/60 hover:text-sage'
+          class="text-sm font-medium transition-colors {!isDarkPage
+            ? 'text-slate/50 hover:text-sage'
             : 'text-blue-200/60 hover:text-blue-100'}"
         >
           {$t("nav.logout")}
@@ -397,6 +372,7 @@
       {/if}
     </div>
   </nav>
+  {/if}
 
   <main
     class="p-4 max-w-4xl mx-auto space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))]"
@@ -455,7 +431,7 @@
             <span class="text-2xl"
               >{$page.url.pathname === "/" ? "🌳" : "🌱"}</span
             >
-            <span class="text-xs font-medium">{$t("nav.tree")}</span>
+            <span class="text-sm font-medium">{$t("nav.tree")}</span>
           </a>
 
           <!-- Timer -->
@@ -468,7 +444,7 @@
             )}"
           >
             <span class="text-2xl">⏱️</span>
-            <span class="text-xs font-medium">{$t("dashboard.meditate")}</span>
+            <span class="text-sm font-medium">{$t("dashboard.meditate")}</span>
           </a>
 
           <!-- Insights -->
@@ -481,7 +457,7 @@
             )}"
           >
             <span class="text-2xl">📊</span>
-            <span class="text-xs font-medium">{$t("nav.insights")}</span>
+            <span class="text-sm font-medium">{$t("nav.insights")}</span>
           </a>
 
           {#if ENABLE_LEADERBOARD}
@@ -495,7 +471,7 @@
               )}"
             >
               <span class="text-2xl">🏆</span>
-              <span class="text-xs font-medium">{$t("nav.leaderboard")}</span>
+              <span class="text-sm font-medium">{$t("nav.leaderboard")}</span>
             </a>
           {:else}
             <!-- History -->
@@ -508,7 +484,7 @@
               )}"
             >
               <span class="text-2xl">📅</span>
-              <span class="text-xs font-medium">{$t("nav.history")}</span>
+              <span class="text-sm font-medium">{$t("nav.history")}</span>
             </a>
           {/if}
 

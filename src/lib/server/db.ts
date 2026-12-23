@@ -4,14 +4,11 @@ import { env } from '$env/dynamic/private';
 
 import * as schema from './schema';
 
-// On Vercel serverless every function instance gets its own pool, so a large
-// pool per instance multiplies into hundreds of Postgres connections under
-// load. Keep it tiny per instance and rely on Supabase's transaction pooler
-// (port 6543) in DATABASE_URL to multiplex.
+// Long-running Node server connected to local PostgreSQL on the VPS.
 const pool = new pg.Pool({
     connectionString: env.DATABASE_URL,
-    max: 1,
-    idleTimeoutMillis: 10000,
+    max: 5,
+    idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
 });
 

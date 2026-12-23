@@ -14,8 +14,17 @@ import {
     SLEEP_PAGE_PREFIXES
 } from '$lib/features';
 
-// Skip auth check for static assets
-const SKIP_AUTH_PATHS = ['/favicon.ico', '/_app', '/manifest.json', '/robots.txt'];
+// Skip auth check for static assets and self-authenticated endpoints
+const SKIP_AUTH_PATHS = [
+    '/favicon.ico',
+    '/_app',
+    '/manifest.json',
+    '/robots.txt',
+    '/healthz',
+    '/uploads/',
+    '/api/hermes/',
+    '/api/auth/sso',
+];
 
 // Routes gated behind disabled feature flags. Pages redirect home; APIs 404.
 function guardDisabledFeatures(pathname: string): Response | null {

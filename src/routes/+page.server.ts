@@ -126,14 +126,23 @@ export const actions = {
 
         if (!id) return fail(400, { error: 'Missing ID' });
 
-        // Delete only the specific session that belongs to this user
-        await db.delete(meditationSessions)
+        // Delete only the specific session that belongs to this user and keep totalMinutes in sync
+        const [deleted] = await db.delete(meditationSessions)
             .where(
                 and(
                     eq(meditationSessions.id, id),
                     eq(meditationSessions.userId, locals.user.id)
                 )
-            );
+            )
+            .returning({ durationMinutes: meditationSessions.durationMinutes });
+
+        if (deleted?.durationMinutes) {
+            await db.update(profiles)
+                .set({
+                    totalMinutes: sql`GREATEST(0, COALESCE(${profiles.totalMinutes}, 0) - ${deleted.durationMinutes})`
+                })
+                .where(eq(profiles.userId, locals.user.id));
+        }
 
         return { success: true };
     }

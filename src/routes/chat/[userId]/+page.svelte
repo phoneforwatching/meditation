@@ -8,9 +8,6 @@
     let messages = data.initialMessages;
     let newMessage = "";
     let chatContainer: HTMLElement;
-    import { supabase } from "$lib/supabaseClient";
-
-    let subscription: any;
 
     function scrollToBottom() {
         if (chatContainer) {
@@ -33,64 +30,9 @@
     onMount(() => {
         scrollToBottom();
         markAsRead();
-
-        // Subscribe to Supabase Realtime
-        subscription = supabase
-            .channel(`chat:${data.currentUserId}:${data.otherUser.id}`)
-            .on(
-                "postgres_changes",
-                {
-                    event: "*",
-                    schema: "public",
-                    table: "messages",
-                },
-                (payload) => {
-                    if (payload.eventType === "INSERT") {
-                        const newMsg = payload.new;
-                        // Check if message belongs to this conversation
-                        if (
-                            (newMsg.sender_id === data.otherUser.id &&
-                                newMsg.receiver_id === data.currentUserId) ||
-                            (newMsg.sender_id === data.currentUserId &&
-                                newMsg.receiver_id === data.otherUser.id)
-                        ) {
-                            const msg = {
-                                id: newMsg.id,
-                                senderId: newMsg.sender_id,
-                                receiverId: newMsg.receiver_id,
-                                content: newMsg.content,
-                                createdAt: new Date(newMsg.created_at),
-                                isRead: newMsg.is_read,
-                            };
-                            messages = [...messages, msg];
-                            scrollToBottom();
-
-                            if (msg.senderId === data.otherUser.id) {
-                                markAsRead();
-                            }
-                        }
-                    } else if (payload.eventType === "UPDATE") {
-                        const updatedMsg = payload.new;
-                        messages = messages.map((m) =>
-                            m.id === updatedMsg.id
-                                ? {
-                                      ...m,
-                                      isRead: updatedMsg.is_read,
-                                      createdAt: new Date(
-                                          updatedMsg.created_at,
-                                      ),
-                                  }
-                                : m,
-                        );
-                    }
-                },
-            )
-            .subscribe();
     });
 
-    onDestroy(() => {
-        if (subscription) supabase.removeChannel(subscription);
-    });
+    onDestroy(() => {});
 
     async function sendMessage() {
         if (!newMessage.trim()) return;

@@ -9,8 +9,8 @@
 // Gate to re-open social: WAU >= 50 and D7 retention >= 25% (see FEATURE_PLAN.md).
 
 export const ENABLE_SOCIAL = false; // community, chat, nudge, profiles, notifications
-export const ENABLE_LEADERBOARD = true; // ranking — decoupled from full social bundle
-export const ENABLE_SLEEP = false; // sleep tracking vertical (currently unreachable in UI)
+export const ENABLE_LEADERBOARD = false; // private Ya solo instance -> show History tab instead
+export const ENABLE_SLEEP = false; // sleep tracking lives in Ya Dashboard / Garmin
 
 // Page route prefixes gated behind each flag. Direct navigation to these while
 // the flag is off redirects home; matching API prefixes return 404.

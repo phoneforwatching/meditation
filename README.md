@@ -1,84 +1,29 @@
-# Meditation App
+# Meditation (Ya Ecosystem)
 
-A SvelteKit-based meditation application designed to help users relax and meditate.
+A private SvelteKit meditation app tailored for Ya, self-hosted on OVHcloud VPS alongside Ya's Health Dashboard (`ya.johnsornjeeb.com`) and Hermes Ya (Telegram).
 
 ## Tech Stack
 
-- **Framework**: [SvelteKit](https://kit.svelte.dev/)
-- **Styling**: [TailwindCSS](https://tailwindcss.com/)
-- **Database**: PostgreSQL
-- **ORM**: [Drizzle ORM](https://orm.drizzle.team/)
-- **Authentication & Backend**: [Supabase](https://supabase.com/)
+- **Framework:** SvelteKit (`@sveltejs/adapter-node`)
+- **Styling:** TailwindCSS (`Mitr` + `Anuphan` Thai typography)
+- **Database:** PostgreSQL + Drizzle ORM
+- **Auth:** Simple single-password login shared with Ya Dashboard (`YA_PASSWORD_HASH`, 1-year HttpOnly JWT cookie) + 1-tap HMAC SSO (`/api/auth/sso`)
+- **Storage:** Local disk uploads (`UPLOAD_DIR`, served via `/uploads/[bucket]/[file]`)
+- **Integrations:** Internal localhost-only API (`/api/hermes/meditation`, blocked externally in Nginx) for Hermes Ya Telegram logging/reminders and Ya Health Dashboard live sync.
 
-## Prerequisites
-
-Before you begin, ensure you have met the following requirements:
-
-- **Node.js**: Install Node.js (v18 or later recommended).
-- **Supabase Project**: You need a Supabase project set up for authentication and database hosting.
-
-## Installation
-
-1.  **Clone the repository:**
-
-    ```bash
-    git clone <repository-url>
-    cd Meditation
-    ```
-
-2.  **Install dependencies:**
-
-    ```bash
-    npm install
-    ```
-
-## Configuration
-
-1.  **Environment Variables:**
-
-    Copy the example environment file and update it with your credentials:
-
-    ```bash
-    cp .env.example .env
-    ```
-
-    Update `.env` with your specific configuration (Supabase URL, Anon Key, **Service Role Key for storage uploads**, Database URL, etc.).
-
-## Database Setup
-
-This project uses Drizzle ORM. To push the schema to your database:
+## Local Development
 
 ```bash
-npx drizzle-kit push
-```
-
-To generate migrations (if configured):
-
-```bash
-npx drizzle-kit generate
-```
-
-## Running the App
-
-Start the development server:
-
-```bash
+cp .env.example .env
+npm install
 npm run dev
 ```
 
-The application should now be running at `http://localhost:5173`.
-
-## Building for Production
-
-To create a production version of your app:
+## Production Build
 
 ```bash
 npm run build
+NODE_ENV=production node build
 ```
 
-You can preview the production build with:
-
-```bash
-npm run preview
-```
-# Meditation
+See `.env.example` for required environment variables (`DATABASE_URL`, `JWT_SECRET`, `YA_PASSWORD_HASH`, `UPLOAD_DIR`, `HERMES_API_KEY`, `MEDITATION_SSO_SECRET`, `TZ=Asia/Bangkok`).

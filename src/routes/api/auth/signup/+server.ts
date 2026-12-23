@@ -1,11 +1,16 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { users, profiles } from '$lib/server/schema';
-import { hashPassword, createToken } from '$lib/server/auth';
+import { hashPassword, createToken, SESSION_MAX_AGE_SECONDS } from '$lib/server/auth';
+import { env } from '$env/dynamic/private';
 import { eq } from 'drizzle-orm';
 import { dev } from '$app/environment';
 
 export async function POST({ request, cookies }) {
+    if (env.ALLOW_SIGNUP === 'false') {
+        return json({ error: 'Registration is closed on this private instance' }, { status: 403 });
+    }
+
     const { email, password, displayName } = await request.json();
 
     if (!email || !password) {
@@ -41,9 +46,9 @@ export async function POST({ request, cookies }) {
         cookies.set('session', token, {
             path: '/',
             httpOnly: true,
-            sameSite: 'strict',
+            sameSite: 'lax',
             secure: !dev,
-            maxAge: 60 * 60 * 24 * 7, // 7 days
+            maxAge: SESSION_MAX_AGE_SECONDS,
         });
 
         return json({ user: { id: newUser.id, email: newUser.email, displayName: preferredName } });
