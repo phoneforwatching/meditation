@@ -7,13 +7,16 @@
     Bell,
     Check,
     CloudRain,
+    Flower2,
     Infinity as InfinityIcon,
     Moon,
     Music,
     Pause,
     Play,
     RotateCcw,
+    Sparkles,
     Square,
+    Sun,
     Trees,
     Volume2,
     VolumeX,
@@ -25,22 +28,26 @@
     name: string;
     subtitle: string;
     file: string | null;
-    icon: "mute" | "bell" | "rain" | "ocean" | "forest" | "music" | "moon";
+    group: "music" | "classic";
+    icon: "mute" | "peace" | "lotus" | "dawn" | "bowls" | "night" | "music" | "forest" | "rain" | "ocean";
   };
 
   const tracks: Track[] = [
-    { id: "none", name: "เงียบสงบ", subtitle: "มีเฉพาะเสียงขันเริ่ม-จบ", file: null, icon: "mute" },
-    { id: "singing-bowls", name: "ขันทิเบตสงบใจ", subtitle: "เสียงขัน 432Hz คลอเบาๆ", file: "/music/singing-bowls.mp3", icon: "bell" },
-    { id: "evening-rain", name: "ฝนพรำยามเย็น", subtitle: "เสียงฝนละอองนุ่มสบายหู", file: "/music/evening-rain.mp3", icon: "rain" },
-    { id: "calm-ocean", name: "คลื่นทะเลสงบ", subtitle: "จังหวะคลื่นซัดฝั่งช้าๆ", file: "/music/calm-ocean.mp3", icon: "ocean" },
-    { id: "forest-stream", name: "ลมป่าและลำธาร", subtitle: "ลมพัดยอดไม้และสายน้ำ", file: "/music/forest-stream.mp3", icon: "forest" },
-    { id: "zen-melody", name: "ท่วงทำนองเซน", subtitle: "เสียงประสานอุ่นๆ 432Hz", file: "/music/zen-melody.mp3", icon: "music" },
-    { id: "night-stillness", name: "ยามค่ำคืนสงัด", subtitle: "โทนทุ้มอุ่นสำหรับก่อนนอน", file: "/music/night-stillness.mp3", icon: "moon" },
+    { id: "meditation-peace", name: "ท่วงทำนองแห่งความสงบ", subtitle: "ฮาร์ปและเปียโนนุ่ม 432Hz", file: "/music/meditation-peace.mp3", group: "music", icon: "peace" },
+    { id: "meditation-lotus", name: "ดอกบัวกลางวารี", subtitle: "ทำนองตะวันออกและขันทิเบต", file: "/music/meditation-lotus.mp3", group: "music", icon: "lotus" },
+    { id: "meditation-dawn", name: "แสงอรุณยามเช้า", subtitle: "ท่วงทำนองอบอุ่นละมุนใจ", file: "/music/meditation-dawn.mp3", group: "music", icon: "dawn" },
+    { id: "meditation-bowls", name: "ขันทิเบตและดนตรีบำบัด", subtitle: "ขันทิเบต 432Hz คอร์ดบำบัด", file: "/music/meditation-bowls.mp3", group: "music", icon: "bowls" },
+    { id: "meditation-night", name: "นิทราอันสงบ", subtitle: "เปียโนช้าๆ อุ่นใจก่อนนอน", file: "/music/meditation-night.mp3", group: "music", icon: "night" },
+    { id: "relaxing", name: "ผ่อนคลาย (เดิม)", subtitle: "เพลงเดิมจากแอปเก่า", file: "/music/relaxing.mp3", group: "classic", icon: "music" },
+    { id: "forest", name: "ป่า (เดิม)", subtitle: "เสียงเดิมจากแอปเก่า", file: "/music/forest.mp3", group: "classic", icon: "forest" },
+    { id: "rain", name: "ฝน (เดิม)", subtitle: "เสียงเดิมจากแอปเก่า", file: "/music/rain.mp3", group: "classic", icon: "rain" },
+    { id: "ocean", name: "คลื่น (เดิม)", subtitle: "เสียงเดิมจากแอปเก่า", file: "/music/ocean.mp3", group: "classic", icon: "ocean" },
+    { id: "none", name: "เงียบสงบ", subtitle: "มีเฉพาะเสียงระฆังเริ่ม-จบ", file: null, group: "classic", icon: "mute" },
   ];
 
   const durationPresets = [5, 10, 15, 20, 30, 45];
 
-  let selectedTrackId = "singing-bowls";
+  let selectedTrackId = "meditation-peace";
   let durationMinutes = 10;
   let isUnlimited = false;
   let volume = 0.65;
@@ -385,18 +392,24 @@
                 >
                   {#if track.icon === "mute"}
                     <VolumeX class="w-5 h-5" />
-                  {:else if track.icon === "bell"}
+                  {:else if track.icon === "peace"}
+                    <Sparkles class="w-5 h-5" />
+                  {:else if track.icon === "lotus"}
+                    <Flower2 class="w-5 h-5" />
+                  {:else if track.icon === "dawn"}
+                    <Sun class="w-5 h-5" />
+                  {:else if track.icon === "bowls"}
                     <Bell class="w-5 h-5" />
+                  {:else if track.icon === "night"}
+                    <Moon class="w-5 h-5" />
                   {:else if track.icon === "rain"}
                     <CloudRain class="w-5 h-5" />
                   {:else if track.icon === "ocean"}
                     <Waves class="w-5 h-5" />
                   {:else if track.icon === "forest"}
                     <Trees class="w-5 h-5" />
-                  {:else if track.icon === "music"}
-                    <Music class="w-5 h-5" />
                   {:else}
-                    <Moon class="w-5 h-5" />
+                    <Music class="w-5 h-5" />
                   {/if}
                 </div>
                 <div class="min-w-0">
