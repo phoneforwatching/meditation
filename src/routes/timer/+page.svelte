@@ -1,139 +1,91 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { fade, scale } from "svelte/transition";
-  import { tweened } from "svelte/motion";
-  import { cubicInOut } from "svelte/easing";
+  import { enhance } from "$app/forms";
+  import { fade } from "svelte/transition";
   import { vibrate, HAPTIC_PATTERNS } from "$lib/haptics";
-  import { t, locale } from "$lib/i18n";
+  import {
+    Bell,
+    Check,
+    CloudRain,
+    Infinity as InfinityIcon,
+    Moon,
+    Music,
+    Pause,
+    Play,
+    RotateCcw,
+    Square,
+    Trees,
+    Volume2,
+    VolumeX,
+    Waves,
+  } from "@lucide/svelte";
 
-  // shadcn components
-  import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
-  import { Progress } from "$lib/components/ui/progress";
-  import { Badge } from "$lib/components/ui/badge";
-  import CompletionBloom from "$lib/components/CompletionBloom.svelte";
-
-  // Music options
-  const musicOptions = [
-    { id: "none", name: "เงียบ", icon: "🔇", file: null },
-    {
-      id: "relaxing",
-      name: "ผ่อนคลาย",
-      icon: "🎵",
-      file: "/music/relaxing.mp3",
-    },
-    { id: "forest", name: "ป่า", icon: "🌳", file: "/music/forest.mp3" },
-    { id: "rain", name: "ฝน", icon: "🌧️", file: "/music/rain.mp3" },
-    { id: "ocean", name: "คลื่น", icon: "🌊", file: "/music/ocean.mp3" },
-  ];
-
-  // Duration presets
-  const durationPresets = [
-    { value: 5, label: "5", emoji: "🌱" },
-    { value: 10, label: "10", emoji: "🌿" },
-    { value: 15, label: "15", emoji: "🌲" },
-    { value: 20, label: "20", emoji: "🌳" },
-    { value: 30, label: "30", emoji: "🏔️" },
-  ];
-
-  // Breathing guide patterns. Each phase is [phaseId, seconds]; the timer
-  // circle expands on inhale, holds, and contracts on exhale in sync.
-  type BreathPhase = ["inhale" | "hold" | "exhale", number];
-  const breathPatterns: {
+  type Track = {
     id: string;
     name: string;
-    phases: BreathPhase[] | null;
-  }[] = [
-    { id: "none", name: "—", phases: null },
-    {
-      id: "box",
-      name: "Box · 4·4·4·4",
-      phases: [
-        ["inhale", 4],
-        ["hold", 4],
-        ["exhale", 4],
-        ["hold", 4],
-      ],
-    },
-    {
-      id: "478",
-      name: "Relax · 4·7·8",
-      phases: [
-        ["inhale", 4],
-        ["hold", 7],
-        ["exhale", 8],
-      ],
-    },
-    {
-      id: "calm",
-      name: "Calm · 4·6",
-      phases: [
-        ["inhale", 4],
-        ["exhale", 6],
-      ],
-    },
+    subtitle: string;
+    file: string | null;
+    icon: "mute" | "bell" | "rain" | "ocean" | "forest" | "music" | "moon";
+  };
+
+  const tracks: Track[] = [
+    { id: "none", name: "เงียบสงบ", subtitle: "มีเฉพาะเสียงขันเริ่ม-จบ", file: null, icon: "mute" },
+    { id: "singing-bowls", name: "ขันทิเบตสงบใจ", subtitle: "เสียงขัน 432Hz คลอเบาๆ", file: "/music/singing-bowls.mp3", icon: "bell" },
+    { id: "evening-rain", name: "ฝนพรำยามเย็น", subtitle: "เสียงฝนละอองนุ่มสบายหู", file: "/music/evening-rain.mp3", icon: "rain" },
+    { id: "calm-ocean", name: "คลื่นทะเลสงบ", subtitle: "จังหวะคลื่นซัดฝั่งช้าๆ", file: "/music/calm-ocean.mp3", icon: "ocean" },
+    { id: "forest-stream", name: "ลมป่าและลำธาร", subtitle: "ลมพัดยอดไม้และสายน้ำ", file: "/music/forest-stream.mp3", icon: "forest" },
+    { id: "zen-melody", name: "ท่วงทำนองเซน", subtitle: "เสียงประสานอุ่นๆ 432Hz", file: "/music/zen-melody.mp3", icon: "music" },
+    { id: "night-stillness", name: "ยามค่ำคืนสงัด", subtitle: "โทนทุ้มอุ่นสำหรับก่อนนอน", file: "/music/night-stillness.mp3", icon: "moon" },
   ];
-  let selectedBreath = "none";
-  $: breathActive = selectedBreath !== "none";
 
-  const BREATH_MIN = 0.62;
-  const BREATH_MAX = 1;
-  const breathScale = tweened(BREATH_MIN, { easing: cubicInOut });
-  let breathPhaseId: "inhale" | "hold" | "exhale" | "" = "";
-  let breathIdx = 0;
-  let breathTimer: ReturnType<typeof setTimeout> | undefined;
+  const durationPresets = [5, 10, 15, 20, 30, 45];
 
-  function runBreathPhase(phases: BreathPhase[]) {
-    const [phase, secs] = phases[breathIdx % phases.length];
-    breathPhaseId = phase;
-    const ms = secs * 1000;
-    if (phase === "inhale") breathScale.set(BREATH_MAX, { duration: ms });
-    else if (phase === "exhale") breathScale.set(BREATH_MIN, { duration: ms });
-    // hold: keep the current scale steady
-    breathTimer = setTimeout(() => {
-      breathIdx++;
-      runBreathPhase(phases);
-    }, ms);
-  }
-
-  function startBreathing() {
-    stopBreathing();
-    const pattern = breathPatterns.find((p) => p.id === selectedBreath);
-    if (!pattern?.phases) {
-      breathPhaseId = "";
-      return;
-    }
-    breathIdx = 0;
-    runBreathPhase(pattern.phases);
-  }
-
-  function stopBreathing() {
-    if (breathTimer) clearTimeout(breathTimer);
-    breathTimer = undefined;
-  }
-
-  let selectedMusic = "relaxing";
+  let selectedTrackId = "singing-bowls";
   let durationMinutes = 10;
   let isUnlimited = false;
+  let volume = 0.65;
+  let muted = false;
+
   let timeLeft = durationMinutes * 60;
   let elapsedSeconds = 0;
   let isRunning = false;
   let isPaused = false;
-  let interval: any;
   let completed = false;
-  let startTime: number;
+  let completedMinutes = 10;
+  let saving = false;
+  let note = "";
 
-  function formatTime(seconds: number) {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s.toString().padStart(2, "0")}`;
-  }
+  let timerInterval: ReturnType<typeof setInterval> | undefined;
+  let startTime = 0;
+  let endTime = 0;
 
-  let audio: HTMLAudioElement;
-  let bgMusic: HTMLAudioElement | null = null;
+  let bellAudio: HTMLAudioElement | null = null;
+  let bgAudio: HTMLAudioElement | null = null;
   let previewAudio: HTMLAudioElement | null = null;
-  let isPreviewPlaying = false;
+  let previewTrackId: string | null = null;
+  let previewTimeout: ReturnType<typeof setTimeout> | undefined;
   let wakeLock: WakeLockSentinel | null = null;
+
+  $: selectedTrack = tracks.find((t) => t.id === selectedTrackId) ?? tracks[0];
+  $: effectiveVolume = muted ? 0 : volume;
+  $: if (bgAudio) bgAudio.volume = effectiveVolume;
+  $: if (previewAudio) previewAudio.volume = effectiveVolume;
+
+  // SVG progress circle math
+  const RING_R = 112;
+  const RING_C = 2 * Math.PI * RING_R;
+  $: progressRatio = isUnlimited
+    ? (elapsedSeconds % 60) / 60
+    : durationMinutes > 0
+      ? Math.min(1, Math.max(0, (durationMinutes * 60 - timeLeft) / (durationMinutes * 60)))
+      : 0;
+  $: ringOffset = RING_C * (1 - progressRatio);
+
+  function formatClock(totalSeconds: number) {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
 
   async function requestWakeLock() {
     if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
@@ -141,9 +93,7 @@
       if (!wakeLock || wakeLock.released) {
         wakeLock = await navigator.wakeLock.request("screen");
       }
-    } catch {
-      // Ignore if battery saver or browser denies wake lock
-    }
+    } catch {}
   }
 
   async function releaseWakeLock() {
@@ -160,104 +110,90 @@
     }
   }
 
-  function selectMusic(musicId: string) {
-    stopPreview();
-    selectedMusic = musicId;
-    localStorage.setItem("meditationMusic", musicId);
-  }
-
-  function togglePreview() {
-    const musicOption = musicOptions.find((m) => m.id === selectedMusic);
-    if (isPreviewPlaying && previewAudio) {
-      stopPreview();
-    } else if (musicOption && musicOption.file) {
-      previewAudio = new Audio(musicOption.file);
-      previewAudio.volume = 0.5;
-      previewAudio.play().catch((e) => console.log("Preview failed", e));
-      isPreviewPlaying = true;
-      setTimeout(() => stopPreview(), 10000);
-    }
-  }
-
   function stopPreview() {
+    if (previewTimeout) clearTimeout(previewTimeout);
+    previewTimeout = undefined;
     if (previewAudio) {
       previewAudio.pause();
       previewAudio.currentTime = 0;
       previewAudio = null;
     }
-    isPreviewPlaying = false;
+    previewTrackId = null;
   }
 
-  function selectBreath(id: string) {
-    selectedBreath = id;
-    localStorage.setItem("meditationBreath", id);
+  function togglePreview(track: Track) {
+    if (!track.file) return;
+    if (previewTrackId === track.id) {
+      stopPreview();
+      return;
+    }
+    stopPreview();
+    previewAudio = new Audio(track.file);
+    previewAudio.volume = effectiveVolume;
+    previewAudio.play().catch(() => {});
+    previewTrackId = track.id;
+    previewTimeout = setTimeout(stopPreview, 12000);
   }
 
-  onMount(() => {
-    const savedMusic = localStorage.getItem("meditationMusic");
-    if (savedMusic && musicOptions.find((m) => m.id === savedMusic)) {
-      selectedMusic = savedMusic;
-    }
-    const savedBreath = localStorage.getItem("meditationBreath");
-    if (savedBreath && breathPatterns.find((b) => b.id === savedBreath)) {
-      selectedBreath = savedBreath;
-    }
-    audio = new Audio("/bell.mp3");
-    audio.load();
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-  });
+  function chooseTrack(id: string) {
+    if (previewTrackId && previewTrackId !== id) stopPreview();
+    selectedTrackId = id;
+    try {
+      localStorage.setItem("ya_meditation_track", id);
+    } catch {}
+  }
 
-  let endTime: number;
+  function chooseDuration(mins: number) {
+    isUnlimited = false;
+    durationMinutes = mins;
+    timeLeft = mins * 60;
+    try {
+      localStorage.setItem("ya_meditation_duration", String(mins));
+    } catch {}
+  }
 
-  function startTimer() {
+  function playBell() {
+    if (!bellAudio) return;
+    try {
+      bellAudio.currentTime = 0;
+      bellAudio.volume = Math.min(1, Math.max(0.35, volume));
+      bellAudio.play().catch(() => {});
+    } catch {}
+  }
+
+  function startSession() {
     stopPreview();
     vibrate(HAPTIC_PATTERNS.TAP);
 
-    if (audio) {
-      audio.volume = 0;
-      audio
-        .play()
-        .then(() => {
-          audio.pause();
-          audio.currentTime = 0;
-          audio.volume = 1;
-        })
-        .catch((e) => console.log("Audio unlock failed", e));
+    // Play start singing bowl (also unlocks iOS Safari audio context!)
+    playBell();
+
+    if (selectedTrack.file) {
+      bgAudio = new Audio(selectedTrack.file);
+      bgAudio.loop = true;
+      bgAudio.volume = effectiveVolume;
+      bgAudio.play().catch(() => {});
     }
 
-    const musicOption = musicOptions.find((m) => m.id === selectedMusic);
-    if (musicOption && musicOption.file) {
-      bgMusic = new Audio(musicOption.file);
-      bgMusic.loop = true;
-      bgMusic
-        .play()
-        .catch((e) => console.log("Background music play failed", e));
-    }
-
-    if (!isRunning) {
-      if (isUnlimited) {
-        elapsedSeconds = 0;
-        startTime = Date.now();
-      } else {
-        timeLeft = durationMinutes * 60;
-        endTime = Date.now() + timeLeft * 1000;
-      }
+    if (isUnlimited) {
+      elapsedSeconds = 0;
+      startTime = Date.now();
     } else {
-      if (isUnlimited) {
-        startTime = Date.now() - elapsedSeconds * 1000;
-      } else {
-        endTime = Date.now() + timeLeft * 1000;
-      }
+      timeLeft = durationMinutes * 60;
+      endTime = Date.now() + timeLeft * 1000;
     }
 
     isRunning = true;
     isPaused = false;
     completed = false;
-
+    note = "";
     void requestWakeLock();
-    startBreathing();
+    startTick();
+  }
 
-    interval = setInterval(() => {
+  function startTick() {
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
       const now = Date.now();
       if (isUnlimited) {
         elapsedSeconds = Math.floor((now - startTime) / 1000);
@@ -267,619 +203,416 @@
           timeLeft = remaining;
         } else {
           timeLeft = 0;
-          finishTimer();
+          finishSession(false);
         }
       }
-    }, 100);
+    }, 200);
   }
 
-  function pauseTimer() {
+  function pauseSession() {
     vibrate(HAPTIC_PATTERNS.TAP);
     isPaused = true;
-    clearInterval(interval);
-    stopBreathing();
+    if (timerInterval) clearInterval(timerInterval);
+    if (bgAudio) bgAudio.pause();
     void releaseWakeLock();
-    if (bgMusic) bgMusic.pause();
   }
 
-  function resumeTimer() {
-    startTimer();
-  }
-
-  function stopTimer() {
-    vibrate(HAPTIC_PATTERNS.WARNING);
-    clearInterval(interval);
-    stopBreathing();
-    void releaseWakeLock();
-    breathScale.set(BREATH_MIN, { duration: 600 });
-    isRunning = false;
+  function resumeSession() {
+    vibrate(HAPTIC_PATTERNS.TAP);
     isPaused = false;
     if (isUnlimited) {
-      elapsedSeconds = 0;
+      startTime = Date.now() - elapsedSeconds * 1000;
     } else {
-      timeLeft = durationMinutes * 60;
+      endTime = Date.now() + timeLeft * 1000;
     }
-    if (bgMusic) {
-      bgMusic.pause();
-      bgMusic.currentTime = 0;
-    }
+    if (bgAudio) bgAudio.play().catch(() => {});
+    void requestWakeLock();
+    startTick();
   }
 
-  let isShaking = false;
-
-  function triggerShake() {
-    isShaking = true;
-    setTimeout(() => (isShaking = false), 500);
-  }
-
-  function finishTimer() {
-    clearInterval(interval);
-    stopBreathing();
+  function finishSession(early: boolean) {
+    if (timerInterval) clearInterval(timerInterval);
     void releaseWakeLock();
-    completed = true;
-    isRunning = false;
+    if (bgAudio) {
+      bgAudio.pause();
+      bgAudio.currentTime = 0;
+      bgAudio = null;
+    }
+
     if (isUnlimited) {
-      // คำนวณนาที อย่างน้อย 1 นาที
-      durationMinutes = Math.max(1, Math.ceil(elapsedSeconds / 60));
+      completedMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
+    } else if (early) {
+      const doneSecs = durationMinutes * 60 - timeLeft;
+      completedMinutes = Math.max(1, Math.round(doneSecs / 60));
+    } else {
+      completedMinutes = durationMinutes;
     }
+
+    isRunning = false;
+    isPaused = false;
+    completed = true;
     vibrate(HAPTIC_PATTERNS.TIMER_COMPLETE);
-    triggerShake();
-    playSound();
-    if (bgMusic) {
-      bgMusic.pause();
-      bgMusic.currentTime = 0;
-    }
+    playBell();
   }
 
-  function playSound() {
-    if (audio) {
-      audio.volume = 1;
-      audio.play().catch((e) => console.log("Audio play failed", e));
+  function cancelSession() {
+    if (timerInterval) clearInterval(timerInterval);
+    void releaseWakeLock();
+    if (bgAudio) {
+      bgAudio.pause();
+      bgAudio.currentTime = 0;
+      bgAudio = null;
     }
+    isRunning = false;
+    isPaused = false;
+    completed = false;
+    timeLeft = durationMinutes * 60;
+    elapsedSeconds = 0;
   }
+
+  onMount(() => {
+    try {
+      const savedTrack = localStorage.getItem("ya_meditation_track");
+      if (savedTrack && tracks.some((t) => t.id === savedTrack)) {
+        selectedTrackId = savedTrack;
+      }
+      const savedDur = Number(localStorage.getItem("ya_meditation_duration"));
+      if (durationPresets.includes(savedDur)) {
+        durationMinutes = savedDur;
+        timeLeft = savedDur * 60;
+      }
+    } catch {}
+    bellAudio = new Audio("/bell.mp3");
+    bellAudio.load();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+  });
 
   onDestroy(() => {
     if (typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     }
-    if (interval) clearInterval(interval);
-    stopBreathing();
+    stopPreview();
+    if (timerInterval) clearInterval(timerInterval);
     void releaseWakeLock();
-    if (bgMusic) {
-      bgMusic.pause();
-      bgMusic.currentTime = 0;
+    if (bgAudio) {
+      bgAudio.pause();
+      bgAudio = null;
     }
-    if (audio) {
-      audio.pause();
-      audio.currentTime = 0;
+    if (bellAudio) {
+      bellAudio.pause();
+      bellAudio = null;
     }
   });
-
-  function handleLogClick() {
-    if (bgMusic) {
-      bgMusic.pause();
-      bgMusic.currentTime = 0;
-    }
-    if (audio) {
-      audio.pause();
-      audio.currentTime = 0;
-    }
-  }
-
-  // --- Shareable session card (TikTok/Stories virality loop) ---
-  let isSharing = false;
-
-  function treeForMinutes(min: number) {
-    if (min >= 30) return "🏔️";
-    if (min >= 20) return "🌳";
-    if (min >= 15) return "🌲";
-    if (min >= 10) return "🌿";
-    return "🌱";
-  }
-
-  function drawSessionCard(): Promise<Blob | null> {
-    const W = 1080;
-    const H = 1920;
-    const canvas = document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return Promise.resolve(null);
-
-    // Background: cream → soft sage wash
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#F9F7F2");
-    grad.addColorStop(1, "#E3EDE4");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
-
-    // Soft glow behind the tree
-    const glow = ctx.createRadialGradient(W / 2, 720, 80, W / 2, 720, 540);
-    glow.addColorStop(0, "rgba(74,124,89,0.20)");
-    glow.addColorStop(1, "rgba(74,124,89,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 180, W, 1080);
-
-    ctx.textAlign = "center";
-
-    // Tree
-    ctx.font = "340px serif";
-    ctx.fillText(treeForMinutes(durationMinutes), W / 2, 840);
-
-    // Minutes number
-    ctx.fillStyle = "#4A7C59";
-    ctx.font = "bold 300px 'Mitr', 'Anuphan', sans-serif";
-    ctx.fillText(String(durationMinutes), W / 2, 1250);
-
-    // Caption
-    ctx.fillStyle = "#2C3E50";
-    ctx.font = "600 62px 'Mitr', 'Anuphan', sans-serif";
-    ctx.fillText(
-      $locale === "th" ? "นาทีแห่งความสงบ" : "minutes of calm",
-      W / 2,
-      1350,
-    );
-
-    // Wordmark + tagline
-    ctx.fillStyle = "#4A7C59";
-    ctx.font = "bold 76px 'Mitr', 'Anuphan', sans-serif";
-    ctx.fillText("นั่งสมาธิ แม่ญา", W / 2, 1660);
-    ctx.fillStyle = "rgba(44,62,80,0.55)";
-    ctx.font = "44px 'Anuphan', sans-serif";
-    ctx.fillText(
-      $locale === "th" ? "ฝึกสมาธิทุกวัน" : "meditate every day",
-      W / 2,
-      1730,
-    );
-
-    return new Promise((res) => canvas.toBlob(res, "image/png"));
-  }
-
-  async function shareSession() {
-    if (isSharing) return;
-    isSharing = true;
-    vibrate(HAPTIC_PATTERNS.TAP);
-    try {
-      const blob = await drawSessionCard();
-      if (!blob) return;
-      const file = new File([blob], "breathe-session.png", {
-        type: "image/png",
-      });
-      const text =
-        $locale === "th"
-          ? `เพิ่งนั่งสมาธิ ${durationMinutes} นาที 🧘 #BREATHE`
-          : `Just meditated for ${durationMinutes} minutes 🧘 #BREATHE`;
-
-      if (
-        typeof navigator !== "undefined" &&
-        navigator.canShare &&
-        navigator.canShare({ files: [file] })
-      ) {
-        await navigator.share({ files: [file], title: "BREATHE", text });
-      } else {
-        // Fallback: download the card so it can be posted manually
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "breathe-session.png";
-        a.click();
-        URL.revokeObjectURL(url);
-      }
-    } catch (e) {
-      // AbortError = user dismissed the share sheet; ignore quietly
-      if ((e as Error)?.name !== "AbortError") {
-        console.log("Share failed", e);
-      }
-    } finally {
-      isSharing = false;
-    }
-  }
-
-  $: progress =
-    isRunning || isPaused
-      ? isUnlimited
-        ? 100
-        : ((durationMinutes * 60 - timeLeft) / (durationMinutes * 60)) * 100
-      : 0;
 </script>
 
-<div
-  class="max-w-lg mx-auto py-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-center space-y-6 {isShaking
-    ? 'animate-shake'
-    : ''}"
->
-  {#if !isRunning && !completed}
-    <!-- Setup Screen -->
-    <div class="space-y-8" in:fade={{ duration: 300 }}>
-      <!-- Header -->
-      <div class="space-y-2">
-        <div
-          class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-2"
-        >
-          <span class="text-3xl">🧘</span>
-        </div>
-        <h1 class="text-3xl font-bold text-primary">{$t("timer.ready")}</h1>
-        <p class="text-muted-foreground">เลือกระยะเวลาและเริ่มนั่งสมาธิ</p>
+<svelte:head>
+  <title>จับเวลา · นั่งสมาธิ แม่ญา</title>
+</svelte:head>
+
+{#if !isRunning && !completed}
+  <!-- SETUP VIEW -->
+  <div class="space-y-5" in:fade={{ duration: 200 }}>
+    <section class="zen-card p-6 space-y-5">
+      <div class="text-center space-y-1">
+        <h1 class="text-2xl font-semibold text-slate">พร้อมนั่งสมาธิแล้วหรือยังคะ</h1>
+        <p class="text-sm text-muted-foreground">เลือกเวลาและเสียงประกอบที่สบายใจ แล้วเริ่มได้เลย</p>
       </div>
 
-      <!-- Guided sessions entry -->
-      <a
-        href="/guided"
-        class="flex items-center gap-3 rounded-2xl border-2 border-primary/20 bg-primary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]"
-      >
-        <span class="text-2xl">🧭</span>
-        <span class="flex-1">
-          <span class="block font-semibold text-primary">{$t("guided.title")}</span>
-          <span class="block text-xs text-muted-foreground">{$t("guided.subtitle")}</span>
-        </span>
-        <span class="text-primary/40 text-xl">→</span>
-      </a>
-
-      <!-- Duration Card -->
-      <Card.Root class="glass shadow-soft border-border/50">
-        <Card.Header class="pb-3">
-          <Card.Title class="text-lg flex items-center gap-2">
-            <span>⏱️</span>
-            {$t("timer.quickStart")}
-          </Card.Title>
-        </Card.Header>
-        <Card.Content class="space-y-4">
-          <!-- Preset Buttons -->
-          <div class="flex flex-wrap gap-2 justify-center">
-            {#each durationPresets as preset}
-              <Button
-                variant={!isUnlimited && durationMinutes === preset.value
-                  ? "default"
-                  : "outline"}
-                class="rounded-full min-w-[70px] transition-all {!isUnlimited &&
-                durationMinutes === preset.value
-                  ? 'scale-105 shadow-md'
-                  : ''}"
-                onclick={() => {
-                  durationMinutes = preset.value;
-                  isUnlimited = false;
-                }}
-              >
-                <span class="mr-1">{preset.emoji}</span>
-                {preset.label}m
-              </Button>
-            {/each}
-            <Button
-              variant={isUnlimited ? "default" : "outline"}
-              class="rounded-full min-w-[70px] transition-all {isUnlimited
-                ? 'scale-105 shadow-md'
-                : ''}"
-              onclick={() => (isUnlimited = true)}
+      <!-- Duration Selection -->
+      <div class="space-y-2.5">
+        <p class="text-sm font-semibold text-slate">ระยะเวลา (นาที)</p>
+        <div class="grid grid-cols-4 gap-2">
+          {#each durationPresets as mins}
+            <button
+              type="button"
+              on:click={() => chooseDuration(mins)}
+              class="min-h-12 rounded-2xl text-base font-semibold border transition-all active:scale-95 cursor-pointer {!isUnlimited && durationMinutes === mins
+                ? 'bg-sage text-white border-sage shadow-sm'
+                : 'bg-cream text-slate border-border hover:border-sage/50'}"
             >
-              <span class="mr-1">♾️</span>
-              {$t("timer.unlimited")}
-            </Button>
-          </div>
-
-          <!-- Custom Duration -->
-          <div
-            class="flex items-center justify-center gap-4 pt-2 transition-opacity {isUnlimited
-              ? 'opacity-30 pointer-events-none'
-              : ''}"
+              {mins}
+            </button>
+          {/each}
+          <button
+            type="button"
+            on:click={() => (isUnlimited = true)}
+            class="col-span-2 min-h-12 rounded-2xl text-base font-semibold border transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer {isUnlimited
+              ? 'bg-sage text-white border-sage shadow-sm'
+              : 'bg-cream text-slate border-border hover:border-sage/50'}"
           >
-            <Button
-              variant="ghost"
-              size="icon"
-              class="rounded-full h-10 w-10 text-xl"
-              onclick={() =>
-                (durationMinutes = Math.max(1, durationMinutes - 1))}
-            >
-              −
-            </Button>
-            <div class="text-center">
-              <input
-                type="number"
-                bind:value={durationMinutes}
-                min="1"
-                max="999"
-                class="text-4xl font-mono font-bold text-primary w-20 text-center bg-transparent border-b-2 border-primary/20 focus:border-primary focus:outline-none transition-colors"
-              />
-              <div class="text-xs text-muted-foreground mt-1">นาที</div>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              class="rounded-full h-10 w-10 text-xl"
-              onclick={() =>
-                (durationMinutes = Math.min(999, durationMinutes + 1))}
-            >
-              +
-            </Button>
-          </div>
-        </Card.Content>
-      </Card.Root>
-
-      <!-- Music Card -->
-      <Card.Root class="glass shadow-soft border-border/50">
-        <Card.Header class="pb-3">
-          <Card.Title class="text-lg flex items-center gap-2">
-            <span>🎵</span>
-            เพลงประกอบ
-          </Card.Title>
-        </Card.Header>
-        <Card.Content class="space-y-4">
-          <div class="flex flex-wrap gap-2 justify-center">
-            {#each musicOptions as music}
-              <button
-                onclick={() => selectMusic(music.id)}
-                class="flex flex-col items-center px-4 py-3 rounded-2xl border-2 transition-all min-w-[72px]
-                  {selectedMusic === music.id
-                  ? 'border-primary bg-primary/10 shadow-sm scale-105'
-                  : 'border-border hover:border-primary/50 hover:bg-primary/5'}"
-              >
-                <span class="text-2xl mb-1">{music.icon}</span>
-                <span class="text-xs text-muted-foreground">{music.name}</span>
-              </button>
-            {/each}
-          </div>
-
-          {#if selectedMusic !== "none"}
-            <Button
-              variant="ghost"
-              class="mt-2 text-sm {isPreviewPlaying
-                ? 'text-destructive'
-                : 'text-primary'}"
-              onclick={togglePreview}
-            >
-              {#if isPreviewPlaying}
-                <span class="mr-1">⏹️</span> หยุดฟัง
-              {:else}
-                <span class="mr-1">▶️</span> ฟังตัวอย่าง
-              {/if}
-            </Button>
-          {/if}
-        </Card.Content>
-      </Card.Root>
-
-      <!-- Breathing Guide Card -->
-      <Card.Root class="glass shadow-soft border-border/50">
-        <Card.Header class="pb-3">
-          <Card.Title class="text-lg flex items-center gap-2">
-            <span>🌬️</span>
-            {$t("timer.breathPattern")}
-          </Card.Title>
-        </Card.Header>
-        <Card.Content>
-          <div class="flex flex-wrap gap-2 justify-center">
-            {#each breathPatterns as pattern}
-              <button
-                onclick={() => selectBreath(pattern.id)}
-                class="px-4 py-2.5 rounded-2xl border-2 text-sm font-medium transition-all
-                  {selectedBreath === pattern.id
-                  ? 'border-primary bg-primary/10 shadow-sm scale-105 text-primary'
-                  : 'border-border text-muted-foreground hover:border-primary/50 hover:bg-primary/5'}"
-              >
-                {pattern.id === "none" ? $t("timer.breathFree") : pattern.name}
-              </button>
-            {/each}
-          </div>
-        </Card.Content>
-      </Card.Root>
-
-      <!-- Start Button -->
-      <Button
-        size="lg"
-        class="w-full max-w-xs h-14 text-lg font-semibold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98]"
-        onclick={startTimer}
-      >
-        <span class="mr-2">🧘</span>
-        {$t("timer.start")}
-      </Button>
-    </div>
-  {:else if completed}
-    <!-- Completion Screen -->
-    <div class="space-y-6" in:scale={{ duration: 400, start: 0.9 }}>
-      <CompletionBloom emoji="✨" />
-
-      <div class="space-y-2">
-        <h1 class="text-3xl font-bold text-primary">{$t("timer.complete")}</h1>
-        <p class="text-muted-foreground">{$t("timer.notice")}</p>
-      </div>
-
-      <Card.Root class="glass shadow-soft">
-        <Card.Content class="pt-6">
-          <div class="flex justify-center gap-4 mb-4">
-              <div class="text-center">
-                <div class="text-3xl font-bold text-primary">
-                  {durationMinutes}
-                </div>
-                <div class="text-xs text-muted-foreground">{$t("timer.minutes")}</div>
-              </div>
-            </div>
-
-            <div class="flex flex-col gap-3">
-              <a
-                href="/log?duration={durationMinutes}&type=Breath"
-                onclick={handleLogClick}
-                class="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground shadow hover:bg-primary/90 transition-colors"
-              >
-                <span class="mr-2">📝</span>
-                {$t("timer.log")}
-              </a>
-              <button
-                onclick={shareSession}
-                disabled={isSharing}
-                class="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-primary/30 px-4 py-2 font-semibold text-primary hover:bg-primary/5 transition-colors disabled:opacity-50"
-              >
-                <span class="mr-2">{isSharing ? "⏳" : "📤"}</span>
-                {$locale === "th" ? "แชร์การ์ด" : "Share card"}
-              </button>
-            <Button
-              variant="ghost"
-              onclick={() => {
-                completed = false;
-                stopTimer();
-              }}
-            >
-              {$t("timer.back")}
-            </Button>
-          </div>
-        </Card.Content>
-      </Card.Root>
-    </div>
-  {:else}
-    <!-- Timer Running Screen -->
-    <div class="space-y-8" in:fade={{ duration: 300 }}>
-      <!-- Timer Circle -->
-      <div class="relative w-72 h-72 mx-auto flex items-center justify-center">
-        <!-- Outer glow -->
-        {#if breathActive}
-          <!-- Breathing guide: glow + ring scale with the inhale/exhale cycle -->
-          <div
-            class="absolute inset-0 rounded-full bg-primary/15 blur-2xl"
-            style="transform: scale({$breathScale});"
-          ></div>
-          <div
-            class="absolute inset-3 rounded-full border-2 border-primary/30"
-            style="transform: scale({$breathScale});"
-          ></div>
-        {:else}
-          <div
-            class="absolute inset-0 rounded-full bg-primary/10 blur-2xl animate-breathe"
-          ></div>
-        {/if}
-
-        <!-- SVG Circle -->
-        <svg class="w-full h-full transform -rotate-90 relative z-10">
-          <circle
-            cx="144"
-            cy="144"
-            r="130"
-            stroke="currentColor"
-            stroke-width="6"
-            fill="transparent"
-            class="text-border"
-          />
-          <circle
-            cx="144"
-            cy="144"
-            r="130"
-            stroke="currentColor"
-            stroke-width="8"
-            fill="transparent"
-            stroke-dasharray={2 * Math.PI * 130}
-            stroke-dashoffset={2 * Math.PI * 130 * (1 - progress / 100)}
-            stroke-linecap="round"
-            class="text-primary transition-all duration-500 ease-linear"
-          />
-        </svg>
-
-        <!-- Timer Display -->
-        <div
-          class="absolute inset-0 flex items-center justify-center flex-col z-20"
-        >
-          <div
-            class="text-5xl font-mono font-bold text-foreground tracking-tight"
-          >
-            {isUnlimited ? formatTime(elapsedSeconds) : formatTime(timeLeft)}
-          </div>
-          <Badge variant="secondary" class="mt-3">
-            {#if isPaused}
-              ⏸️ {$t("timer.paused")}
-            {:else if breathActive && breathPhaseId}
-              🌬️ {$t("timer.breath." + breathPhaseId)}
-            {:else}
-              🧘 {$t("timer.breathing")}
-            {/if}
-          </Badge>
+            <InfinityIcon class="w-4 h-4" />
+            <span>ไม่จำกัดเวลา</span>
+          </button>
         </div>
       </div>
 
-      <!-- Progress Bar -->
-      <div class="px-4">
-        {#if isUnlimited}
-          <div class="h-2 w-full bg-primary/20 rounded-full overflow-hidden">
+      <!-- Ambient Track Selection -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-sm font-semibold text-slate">เสียงประกอบ</p>
+          <div class="flex items-center gap-2 text-xs text-muted-foreground">
+            <Volume2 class="w-4 h-4 text-sage" />
+            <input
+              type="range"
+              min="0.1"
+              max="1"
+              step="0.05"
+              bind:value={volume}
+              aria-label="ระดับเสียงเพลงประกอบ"
+              class="w-24 accent-sage"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {#each tracks as track (track.id)}
+            {@const active = selectedTrackId === track.id}
+            {@const previewing = previewTrackId === track.id}
             <div
-              class="h-full bg-primary animate-pulse"
-              style="width: 100%"
-            ></div>
-          </div>
-        {:else}
-          <Progress value={progress} class="h-2" />
-        {/if}
-        <div class="flex justify-between text-xs text-muted-foreground mt-2">
-          <span>0:00</span>
-          {#if isUnlimited}
-            <span>∞</span>
-          {:else}
-            <span>{formatTime(durationMinutes * 60)}</span>
-          {/if}
+              class="flex items-center justify-between gap-2 p-3 rounded-2xl border transition-all {active
+                ? 'bg-sage-soft border-sage/50'
+                : 'bg-cream/60 border-border hover:border-sage/30'}"
+            >
+              <button
+                type="button"
+                on:click={() => chooseTrack(track.id)}
+                class="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+              >
+                <div
+                  class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {active
+                    ? 'bg-sage text-white'
+                    : 'bg-white border border-border text-sage'}"
+                >
+                  {#if track.icon === "mute"}
+                    <VolumeX class="w-5 h-5" />
+                  {:else if track.icon === "bell"}
+                    <Bell class="w-5 h-5" />
+                  {:else if track.icon === "rain"}
+                    <CloudRain class="w-5 h-5" />
+                  {:else if track.icon === "ocean"}
+                    <Waves class="w-5 h-5" />
+                  {:else if track.icon === "forest"}
+                    <Trees class="w-5 h-5" />
+                  {:else if track.icon === "music"}
+                    <Music class="w-5 h-5" />
+                  {:else}
+                    <Moon class="w-5 h-5" />
+                  {/if}
+                </div>
+                <div class="min-w-0">
+                  <p class="font-semibold text-sm text-slate truncate">{track.name}</p>
+                  <p class="text-xs text-muted-foreground truncate">{track.subtitle}</p>
+                </div>
+              </button>
+
+              {#if track.file}
+                <button
+                  type="button"
+                  on:click={() => togglePreview(track)}
+                  aria-label="ทดลองฟัง {track.name}"
+                  class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 border transition-colors cursor-pointer {previewing
+                    ? 'bg-sage text-white border-sage'
+                    : 'bg-white text-sage border-border hover:border-sage/50'}"
+                >
+                  {#if previewing}
+                    <Square class="w-3.5 h-3.5 fill-current" />
+                  {:else}
+                    <Play class="w-3.5 h-3.5 fill-current ml-0.5" />
+                  {/if}
+                </button>
+              {/if}
+            </div>
+          {/each}
         </div>
       </div>
 
-      <!-- Controls -->
-      <div class="flex justify-center gap-4">
-        {#if isPaused}
-          <Button
-            size="lg"
-            class="w-16 h-16 rounded-full text-2xl shadow-lg"
-            onclick={resumeTimer}
-          >
-            ▶
-          </Button>
-        {:else}
-          <Button
-            variant="secondary"
-            size="lg"
-            class="w-16 h-16 rounded-full text-2xl"
-            onclick={pauseTimer}
-          >
-            ⏸
-          </Button>
-        {/if}
+      <!-- Start CTA -->
+      <button
+        type="button"
+        on:click={startSession}
+        class="w-full min-h-14 rounded-full bg-sage hover:bg-sage/92 text-white font-display font-medium text-xl flex items-center justify-center gap-2.5 shadow-[0_10px_24px_-8px_rgba(62,107,76,0.55)] active:scale-[0.98] transition-all cursor-pointer"
+      >
+        <Play class="w-5 h-5 fill-current" />
+        <span>
+          {isUnlimited ? "เริ่มนั่งสมาธิ" : `เริ่มนั่งสมาธิ ${durationMinutes} นาที`}
+        </span>
+      </button>
+    </section>
+  </div>
+{:else if isRunning}
+  <!-- ACTIVE DISTRACTION-FREE ZEN TIMER -->
+  <section class="zen-card p-7 sm:p-10 text-center space-y-8" in:fade={{ duration: 260 }}>
+    <div class="space-y-1">
+      <p class="text-sm font-medium text-sage">
+        {isPaused ? "พักชั่วคราว" : "กำลังนั่งสมาธิอย่างสงบ"}
+      </p>
+      <p class="text-xs text-muted-foreground">
+        เสียงประกอบ: {selectedTrack.name} · เปิดจอค้างไว้ให้อัตโนมัติ
+      </p>
+    </div>
 
-        <Button
-          variant="outline"
-          size="lg"
-          class="w-16 h-16 rounded-full text-xl border-2 hover:border-destructive hover:text-destructive"
-          onclick={stopTimer}
-        >
-          ✕
-        </Button>
+    <!-- Zen Circular Ring -->
+    <div class="relative mx-auto w-64 h-64 flex items-center justify-center">
+      <svg class="w-full h-full -rotate-90" viewBox="0 0 256 256" aria-hidden="true">
+        <circle
+          cx="128"
+          cy="128"
+          r={RING_R}
+          fill="none"
+          stroke="#ECE7DC"
+          stroke-width="10"
+        />
+        <circle
+          cx="128"
+          cy="128"
+          r={RING_R}
+          fill="none"
+          stroke="#3E6B4C"
+          stroke-width="10"
+          stroke-linecap="round"
+          stroke-dasharray={RING_C}
+          stroke-dashoffset={ringOffset}
+          style="transition: stroke-dashoffset 220ms linear;"
+        />
+      </svg>
+      <div class="absolute inset-0 flex flex-col items-center justify-center">
+        <span class="font-display text-5xl sm:text-6xl font-medium tracking-tight text-slate tabular-nums">
+          {formatClock(isUnlimited ? elapsedSeconds : timeLeft)}
+        </span>
+        <span class="mt-2 text-xs text-muted-foreground">
+          {isUnlimited ? "เวลาที่ผ่านไป" : `เป้าหมาย ${durationMinutes} นาที`}
+        </span>
       </div>
+    </div>
 
-      <!-- Finish Early Link -->
-      {#if !isUnlimited}
-        <a
-          href="/log?duration={Math.ceil(
-            (durationMinutes * 60 - timeLeft) / 60,
-          )}&type=Breath"
-          onclick={handleLogClick}
-          class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-primary transition-colors"
+    <!-- Sound Mute + Volume -->
+    {#if selectedTrack.file}
+      <div class="flex items-center justify-center gap-3 max-w-xs mx-auto">
+        <button
+          type="button"
+          on:click={() => (muted = !muted)}
+          aria-label={muted ? "เปิดเสียง" : "ปิดเสียง"}
+          class="w-10 h-10 rounded-full border border-border bg-cream flex items-center justify-center text-sage cursor-pointer"
         >
-          {$t("timer.finishEarly")}
-        </a>
+          {#if muted}
+            <VolumeX class="w-5 h-5" />
+          {:else}
+            <Volume2 class="w-5 h-5" />
+          {/if}
+        </button>
+        <input
+          type="range"
+          min="0.05"
+          max="1"
+          step="0.05"
+          bind:value={volume}
+          on:input={() => (muted = false)}
+          aria-label="ความดังเสียง"
+          class="flex-1 accent-sage"
+        />
+      </div>
+    {/if}
+
+    <!-- Controls -->
+    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+      {#if isPaused}
+        <button
+          type="button"
+          on:click={resumeSession}
+          class="w-full sm:w-auto min-h-13 px-8 rounded-full bg-sage text-white font-display font-medium text-lg flex items-center justify-center gap-2 shadow-md active:scale-95 cursor-pointer"
+        >
+          <Play class="w-5 h-5 fill-current" />
+          <span>นั่งต่อ</span>
+        </button>
       {:else}
         <button
-          onclick={finishTimer}
-          class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-primary transition-colors font-medium"
+          type="button"
+          on:click={pauseSession}
+          class="w-full sm:w-auto min-h-13 px-8 rounded-full bg-sage-soft text-sage border border-sage/30 font-display font-medium text-lg flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
         >
-          {$t("timer.finishAndLog")}
+          <Pause class="w-5 h-5" />
+          <span>พักไว้ก่อน</span>
         </button>
       {/if}
-    </div>
-  {/if}
-</div>
 
-<style>
-  @keyframes shake {
-    0%,
-    100% {
-      transform: translateX(0);
-    }
-    25% {
-      transform: translateX(-5px);
-    }
-    75% {
-      transform: translateX(5px);
-    }
-  }
-  .animate-shake {
-    animation: shake 0.5s ease-in-out;
-  }
-</style>
+      <button
+        type="button"
+        on:click={() => finishSession(true)}
+        class="w-full sm:w-auto min-h-13 px-7 rounded-full bg-white text-slate border border-border hover:border-sage/40 font-display font-medium text-base flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+      >
+        <Check class="w-5 h-5 text-sage" />
+        <span>จบและบันทึก</span>
+      </button>
+    </div>
+
+    <button
+      type="button"
+      on:click={cancelSession}
+      class="text-sm text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+    >
+      ยกเลิกรอบนี้
+    </button>
+  </section>
+{:else}
+  <!-- COMPLETED — 1-TAP DIRECT SAVE -->
+  <section class="zen-card p-7 sm:p-9 text-center space-y-6" in:fade={{ duration: 260 }}>
+    <div class="mx-auto w-16 h-16 rounded-full bg-sage-soft text-sage flex items-center justify-center">
+      <Check class="w-8 h-8 stroke-[2.5]" />
+    </div>
+
+    <div class="space-y-1.5">
+      <h1 class="text-2xl sm:text-3xl font-semibold text-slate">สาธุค่ะ ครบเรียบร้อยแล้ว</h1>
+      <p class="text-base text-muted-foreground">
+        รอบนี้แม่ญานั่งสมาธิได้ <strong class="text-sage font-semibold">{completedMinutes} นาที</strong>
+      </p>
+    </div>
+
+    <form
+      method="POST"
+      action="/log"
+      use:enhance={() => {
+        saving = true;
+        return async ({ update }) => {
+          await update();
+          saving = false;
+        };
+      }}
+      class="space-y-4 text-left max-w-md mx-auto"
+    >
+      <input type="hidden" name="duration" value={completedMinutes} />
+      <input type="hidden" name="type" value="Breath" />
+
+      <div>
+        <label for="finish-note" class="block text-sm font-medium text-slate mb-1.5">
+          บันทึกความรู้สึกสั้นๆ (ไม่บังคับ)
+        </label>
+        <textarea
+          id="finish-note"
+          name="notes"
+          rows="2"
+          bind:value={note}
+          placeholder="เช่น วันนี้ใจสงบ สบายใจดี…"
+          class="w-full rounded-2xl border border-border bg-cream/60 px-4 py-3 text-base text-slate focus:bg-white focus:border-sage focus:outline-none focus:ring-2 focus:ring-sage/15 resize-none"
+        ></textarea>
+      </div>
+
+      <button
+        type="submit"
+        disabled={saving}
+        class="w-full min-h-14 rounded-full bg-sage hover:bg-sage/92 disabled:opacity-60 text-white font-display font-medium text-lg flex items-center justify-center gap-2 shadow-md active:scale-[0.98] cursor-pointer"
+      >
+        <Check class="w-5 h-5" />
+        <span>{saving ? "กำลังบันทึก…" : `บันทึก ${completedMinutes} นาที`}</span>
+      </button>
+    </form>
+
+    <button
+      type="button"
+      on:click={cancelSession}
+      class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-sage cursor-pointer"
+    >
+      <RotateCcw class="w-4 h-4" />
+      <span>กลับไปตั้งเวลาใหม่</span>
+    </button>
+  </section>
+{/if}

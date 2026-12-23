@@ -1,544 +1,103 @@
 <script lang="ts">
-  // Force rebuild
   import "../app.css";
   import { page } from "$app/stores";
-  import { locale, t } from "$lib/i18n";
-  import { ENABLE_SOCIAL, ENABLE_LEADERBOARD } from "$lib/features";
-  import { theme, applyRouteTheme } from "$lib/stores/theme";
+  import {
+    ArrowLeft,
+    Award,
+    Home,
+    Settings,
+    Timer,
+  } from "@lucide/svelte";
 
-  async function logout() {
-    if (!confirm("ต้องการออกจากระบบใช่ไหมคะ?")) return;
-    await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/login";
-  }
-
-  function toggleLanguage() {
-    locale.update((l) => (l === "en" ? "th" : "en"));
-  }
-
-  // Theme is driven by the store. The /sleep route forces dark without
-  // overwriting the user's saved preference; other routes restore it.
-  $: applyRouteTheme($page.url.pathname === "/sleep");
-  $: isDarkPage = $theme === "dark";
-  $: isAuthPage =
-    $page.url.pathname === "/login" ||
-    $page.url.pathname === "/signup" ||
-    $page.url.pathname === "/welcome";
-
-  // Helper function for navigation item classes
-  function getNavItemClass(path: string, isDark: boolean, currentPath: string) {
-    const isActive = currentPath === path;
-    if (!isDark) {
-      // Light theme
-      return isActive
-        ? "text-sage bg-sage/10"
-        : "text-slate/60 hover:text-sage";
-    } else {
-      // Dark theme
-      return isActive
-        ? "text-blue-200 bg-blue-400/20"
-        : "text-blue-300/50 hover:text-blue-200";
-    }
-  }
-
-  import { onMount, onDestroy } from "svelte";
-  import { fade, fly } from "svelte/transition";
-
-  let unreadMessageCount = 0;
-  let unreadNotificationCount = 0;
-  let notifications: any[] = [];
-  let showNotifications = false;
-
-  let hasUnread = false;
-  let unreadPopupDismissed = false;
-
-  $: if ($page.data.unreadMessageCount !== undefined) {
-    unreadMessageCount = $page.data.unreadMessageCount;
-  }
-  $: if ($page.data.unreadNotificationCount !== undefined) {
-    unreadNotificationCount = $page.data.unreadNotificationCount;
-  }
-  $: if ($page.data.notifications) {
-    notifications = $page.data.notifications;
-  }
-  $: hasUnread =
-    unreadNotificationCount > 0 || notifications.some((n) => !n.isRead);
-
-  async function updateUnreadCount() {
-    if ($page.data.user) {
-      // Fetch messages count
-      try {
-        const res = await fetch("/api/messages/unread");
-        if (res.ok) {
-          const data = await res.json();
-          unreadMessageCount = data.count;
-        }
-      } catch (e) {
-        console.error("Failed to fetch unread messages", e);
-      }
-      // Fetch notifications
-      // For simplicity, we might just reload the page data or fetch a new endpoint
-      // But here we can just invalidate the layout data
-      // invalidateAll(); // This might be too heavy.
-      // Ideally we have an API to fetch notifications.
-    }
-  }
-
-  const SPLASH_STEPS = {
-    en: ["Inhale", "Hold", "Exhale"],
-    th: ["หายใจเข้า", "กลั้นไว้", "หายใจออก"],
-  } as const;
-
-  let showLaunchScreen = false;
-  let launchScreenExiting = false;
-  let launchStepLabel = "";
-  let launchTimers: Array<ReturnType<typeof setTimeout>> = [];
-
-  $: launchSubtitle =
-    $locale === "th"
-      ? "พื้นที่สงบของแม่ญา"
-      : "Preparing your calm space";
-
-  function clearLaunchTimers() {
-    for (const timer of launchTimers) {
-      clearTimeout(timer);
-    }
-    launchTimers = [];
-  }
-
-  function skipLaunchScreen() {
-    if (!showLaunchScreen || launchScreenExiting) return;
-    clearLaunchTimers();
-    launchScreenExiting = true;
-    launchTimers.push(
-      setTimeout(() => {
-        showLaunchScreen = false;
-      }, 320),
-    );
-  }
-
-  function startLaunchSequence() {
-    // Show at most once per tab session and never block the login page.
-    if (isAuthPage) return;
-    try {
-      if (sessionStorage.getItem("meditation_splash_seen") === "1") return;
-      sessionStorage.setItem("meditation_splash_seen", "1");
-    } catch {}
-
-    const steps = $locale === "th" ? SPLASH_STEPS.th : SPLASH_STEPS.en;
-    clearLaunchTimers();
-    launchScreenExiting = false;
-    showLaunchScreen = true;
-    launchStepLabel = steps[0];
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      launchTimers.push(
-        setTimeout(() => {
-          showLaunchScreen = false;
-        }, 120),
-      );
-      return;
-    }
-
-    launchTimers.push(
-      setTimeout(() => {
-        launchStepLabel = steps[2];
-      }, 520),
-      setTimeout(() => {
-        launchScreenExiting = true;
-      }, 920),
-      setTimeout(() => {
-        showLaunchScreen = false;
-      }, 1280),
-    );
-  }
-
-  onMount(() => {
-    startLaunchSequence();
-  });
-
-  onDestroy(() => {
-    clearLaunchTimers();
-  });
-
-  async function markRead(id: number) {
-    notifications = notifications.map((n) =>
-      n.id === id ? { ...n, isRead: true } : n,
-    );
-    if (unreadNotificationCount > 0) {
-      unreadNotificationCount = Math.max(0, unreadNotificationCount - 1);
-    }
-  }
-
-  async function handleBellClick() {
-    showNotifications = !showNotifications;
-    if (showNotifications && hasUnread) {
-      const pendingUnread = unreadNotificationCount;
-      unreadNotificationCount = 0;
-      // Mark all as read on server
-      try {
-        await fetch("/api/notifications/read", { method: "POST" });
-        // Update local state to reflect read status
-        notifications = notifications.map((n) => ({ ...n, isRead: true }));
-      } catch (e) {
-        console.error("Failed to mark notifications as read", e);
-        unreadNotificationCount = pendingUnread;
-      }
-    }
-  }
+  $: pathname = $page.url.pathname;
+  $: isLoginPage = pathname === "/login";
+  $: isTimerPage = pathname === "/timer";
 </script>
 
-{#if showLaunchScreen}
-  <div
-    class="launch-screen launch-screen--interactive"
-    class:launch-screen--exit={launchScreenExiting}
-    role="button"
-    tabindex="0"
-    aria-label={$locale === "th" ? "ข้ามอินโทร" : "Skip intro"}
-    on:click={skipLaunchScreen}
-    on:keydown={(e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        skipLaunchScreen();
-      }
-    }}
-  >
-    <div class="launch-screen__backdrop"></div>
-    <div class="launch-screen__mesh"></div>
-    <div class="launch-screen__grain"></div>
-    <div class="launch-screen__orb launch-screen__orb--one"></div>
-    <div class="launch-screen__orb launch-screen__orb--two"></div>
-    <div class="launch-screen__orb launch-screen__orb--three"></div>
-    <div class="launch-screen__beam launch-screen__beam--left"></div>
-    <div class="launch-screen__beam launch-screen__beam--right"></div>
-    <div class="launch-screen__constellation">
-      <span class="launch-screen__dot launch-screen__dot--1"></span>
-      <span class="launch-screen__dot launch-screen__dot--2"></span>
-      <span class="launch-screen__dot launch-screen__dot--3"></span>
-      <span class="launch-screen__dot launch-screen__dot--4"></span>
-      <span class="launch-screen__dot launch-screen__dot--5"></span>
-      <span class="launch-screen__dot launch-screen__dot--6"></span>
-    </div>
-
-    <div class="launch-center">
-      <div class="launch-center__halo"></div>
-      <div class="launch-ring launch-ring--outer"></div>
-      <div class="launch-ring launch-ring--middle"></div>
-      <div class="launch-ring launch-ring--inner"></div>
-
-      <div class="launch-emblem">
-        <img
-          src="/icon-192.png"
-          alt=""
-          class="launch-emblem__logo"
-          width="88"
-          height="88"
-        />
-      </div>
-
-      <h1 class="launch-title">นั่งสมาธิ แม่ญา</h1>
-      <p class="launch-subtitle">{launchSubtitle}</p>
-
-      <div class="launch-progress" role="presentation">
-        <span class="launch-progress__bar"></span>
-      </div>
-
-      <p class="launch-phase">{launchStepLabel}</p>
-      <p class="launch-skip-hint">
-        {$locale === "th" ? "แตะเพื่อข้าม" : "Tap to skip"}
-      </p>
-    </div>
-  </div>
-{/if}
-
-<div
-  class="min-h-screen font-sans transition-colors duration-300"
-  class:bg-cream={!isDarkPage}
-  class:text-slate={!isDarkPage}
-  class:bg-[#0B1026]={isDarkPage}
-  class:text-blue-50={isDarkPage}
->
-  <!-- Top Nav - Unified with Ya Ecosystem -->
-  {#if !isAuthPage}
-  <nav
-    class="px-4 py-3 flex justify-between items-center gap-2 max-w-4xl mx-auto transition-colors duration-300 {isDarkPage
-      ? 'bg-[#0B1026]/80 backdrop-blur-sm rounded-2xl mt-2 border border-white/10'
-      : 'bg-cream/90 backdrop-blur-sm rounded-2xl mt-2 border border-earth/15'}"
-  >
-    <div class="flex items-center gap-2.5 min-w-0">
-      <a
-        href="https://ya.johnsornjeeb.com"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors shrink-0 {!isDarkPage
-          ? 'bg-sage/12 text-sage hover:bg-sage/20'
-          : 'bg-white/10 text-blue-100 hover:bg-white/20'}"
-        title="กลับไปหน้าแดชบอร์ดแม่ญา"
-      >
-        ← แดชบอร์ดแม่ญา
-      </a>
-      <a
-        href="/"
-        class="font-semibold text-lg flex items-center gap-2 truncate transition-colors {!isDarkPage
-          ? 'text-sage'
-          : 'text-blue-200'}"
-      >
-        <img
-          src="/icon-192.png"
-          alt="Logo"
-          class="w-7 h-7 object-contain rounded-lg shrink-0"
-        />
-        <span class="hidden sm:inline">{$t("nav.tree")}</span>
-      </a>
-    </div>
-    <div class="flex items-center gap-3 shrink-0">
-      {#if $page.data.user && !isAuthPage}
-        {#if ENABLE_SOCIAL}
-        <!-- Notification Bell -->
-        <div class="relative">
-          <button
-            class="text-xl hover:scale-110 transition-transform relative"
-            on:click={handleBellClick}
-          >
-            🔔
-            {#if notifications.length > 0 && hasUnread}
-              <span
-                class="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white"
-              ></span>
-            {/if}
-          </button>
-
-          {#if showNotifications}
-            <div
-              class="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border border-earth/10 overflow-hidden z-50"
-              in:fly={{ y: -8, duration: 180 }}
-              out:fade={{ duration: 140 }}
-            >
-              <div class="p-3 border-b border-earth/10 bg-cream/50">
-                <h3 class="font-bold text-slate text-sm">Notifications</h3>
-              </div>
-              <div class="max-h-96 overflow-y-auto">
-                {#if notifications.length === 0}
-                  <div class="p-4 text-center text-slate/50 text-sm">
-                    No new notifications
-                  </div>
-                {:else}
-                  {#each notifications as note}
-                    <a
-                      href={note.link}
-                      class="block p-3 hover:bg-earth/5 transition-colors border-b border-earth/5 last:border-0"
-                      on:click={() => markRead(note.id)}
-                    >
-                      <div class="flex gap-3">
-                        <div class="text-2xl">
-                          {#if note.type === "message"}💬
-                          {:else if note.type === "nudge"}👋
-                          {:else}📢{/if}
-                        </div>
-                        <div>
-                          <div class="font-semibold text-slate text-sm">
-                            {note.title}
-                          </div>
-                          <div class="text-slate/60 text-xs">
-                            {note.message}
-                          </div>
-                          <div class="text-slate/40 text-2xs mt-1">
-                            {new Date(note.createdAt).toLocaleString()}
-                          </div>
-                        </div>
-                      </div>
-                    </a>
-                  {/each}
-                {/if}
-              </div>
-            </div>
-          {/if}
-        </div>
-        {/if}
+<div class="min-h-[100dvh] bg-cream text-slate flex flex-col">
+  {#if !isLoginPage}
+    <header class="sticky top-0 z-30 bg-cream/90 backdrop-blur-md border-b border-border/80">
+      <div class="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+        <a
+          href="https://ya.johnsornjeeb.com"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium bg-sage-soft text-sage hover:bg-sage/15 transition-colors"
+        >
+          <ArrowLeft class="w-4 h-4" />
+          <span>แดชบอร์ดแม่ญา</span>
+        </a>
 
         <a
-          href="/settings/profile"
-          class="inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-sage/10 transition-colors text-lg"
-          title="ตั้งค่าโปรไฟล์และเป้าหมาย"
+          href="/"
+          class="font-display font-medium text-base text-slate/90 tracking-tight truncate"
         >
-          👤
+          นั่งสมาธิ แม่ญา
         </a>
-        <button
-          on:click={logout}
-          class="text-sm font-medium transition-colors {!isDarkPage
-            ? 'text-slate/50 hover:text-sage'
-            : 'text-blue-200/60 hover:text-blue-100'}"
-        >
-          {$t("nav.logout")}
-        </button>
-      {/if}
-    </div>
-  </nav>
+
+        {#if $page.data.user}
+          <a
+            href="/settings/profile"
+            aria-label="ตั้งค่า"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-border bg-white text-slate/75 hover:text-sage hover:border-sage/40 transition-colors {pathname.startsWith('/settings') ? 'text-sage border-sage/50 bg-sage-soft' : ''}"
+          >
+            <Settings class="w-4 h-4" />
+          </a>
+        {:else}
+          <div class="w-9"></div>
+        {/if}
+      </div>
+    </header>
   {/if}
 
   <main
-    class="p-4 max-w-4xl mx-auto space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))]"
+    class="flex-1 w-full max-w-2xl mx-auto px-4 pt-5 {isLoginPage
+      ? 'pb-8'
+      : 'pb-[calc(6rem+env(safe-area-inset-bottom))]'}"
   >
-    {#if ENABLE_SOCIAL && unreadMessageCount > 0 && $page.url.pathname !== "/chat" && !unreadPopupDismissed}
-      <div
-        class="bg-blue-100 border border-blue-200 text-slate p-4 rounded-xl flex justify-between items-center animate-bounce-short"
-        in:fly={{ y: -16, duration: 360 }}
-        out:fly={{ y: -16, duration: 220 }}
-      >
-        <div class="flex items-center gap-2">
-          <span class="text-xl">📩</span>
-          <span>
-            {$t("notifications.youHave")} <strong>{unreadMessageCount}</strong>
-            {$t(
-              unreadMessageCount > 1
-                ? "notifications.unreadMessages"
-                : "notifications.unreadMessage",
-            )}!
-          </span>
-        </div>
-        <a
-          href="/chat"
-          class="text-sm font-bold text-blue-500 hover:underline"
-          on:click={() => (unreadPopupDismissed = true)}
-        >
-          {$t("notifications.view")}
-        </a>
-      </div>
-    {/if}
-    {#key $page.url.pathname}
-      <div class="animate-fade-in" style="animation-duration: 300ms">
+    {#key pathname}
+      <div class="animate-fade-in">
         <slot />
       </div>
     {/key}
   </main>
 
-  <!-- Bottom Navigation Bar -->
-  {#if $page.data.user && !isAuthPage}
+  {#if $page.data.user && !isLoginPage}
     <nav
-      class="fixed bottom-0 left-0 right-0 border-t pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur-md z-50 transition-all duration-300 {!isDarkPage
-        ? 'bg-white/80 border-earth/20'
-        : 'bg-[#0B1026]/90 border-white/10'}"
+      aria-label="เมนูหลัก"
+      class="fixed bottom-0 inset-x-0 z-40 pb-[max(0.75rem,env(safe-area-inset-bottom))] px-4 pointer-events-none"
     >
-      <div class="max-w-4xl mx-auto px-4 py-2">
-        <div class="flex justify-around items-center">
-          <!-- Home -->
-          <a
-            href="/"
-            class="flex flex-col items-center gap-1 py-2 px-4 rounded-xl transition-all {getNavItemClass(
-              '/',
-              isDarkPage,
-              $page.url.pathname,
-            )}"
-          >
-            <span class="text-2xl"
-              >{$page.url.pathname === "/" ? "🌳" : "🌱"}</span
-            >
-            <span class="text-sm font-medium">{$t("nav.tree")}</span>
-          </a>
+      <div
+        class="pointer-events-auto max-w-md mx-auto bg-white/95 backdrop-blur-lg border border-border rounded-full shadow-[0_8px_30px_-8px_rgba(37,48,43,0.18)] p-1.5 grid grid-cols-3 gap-1"
+      >
+        <a
+          href="/"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-full text-sm font-medium transition-all {pathname === '/' || pathname === '/history' || pathname === '/log'
+            ? 'bg-sage text-white shadow-sm'
+            : 'text-muted-foreground hover:text-slate hover:bg-muted/70'}"
+        >
+          <Home class="w-4 h-4 shrink-0" />
+          <span>วันนี้</span>
+        </a>
 
-          <!-- Timer -->
-          <a
-            href="/timer"
-            class="flex flex-col items-center gap-1 py-2 px-4 rounded-xl transition-all {getNavItemClass(
-              '/timer',
-              isDarkPage,
-              $page.url.pathname,
-            )}"
-          >
-            <span class="text-2xl">⏱️</span>
-            <span class="text-sm font-medium">{$t("dashboard.meditate")}</span>
-          </a>
+        <a
+          href="/timer"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-full text-sm font-medium transition-all {isTimerPage
+            ? 'bg-sage text-white shadow-sm'
+            : 'text-muted-foreground hover:text-slate hover:bg-muted/70'}"
+        >
+          <Timer class="w-4 h-4 shrink-0" />
+          <span>จับเวลา</span>
+        </a>
 
-          <!-- Insights -->
-          <a
-            href="/insights"
-            class="flex flex-col items-center gap-1 py-2 px-4 rounded-xl transition-all {getNavItemClass(
-              '/insights',
-              isDarkPage,
-              $page.url.pathname,
-            )}"
-          >
-            <span class="text-2xl">📊</span>
-            <span class="text-sm font-medium">{$t("nav.insights")}</span>
-          </a>
-
-          {#if ENABLE_LEADERBOARD}
-            <!-- Leaderboard -->
-            <a
-              href="/leaderboard"
-              class="flex flex-col items-center gap-1 py-2 px-4 rounded-xl transition-all {getNavItemClass(
-                '/leaderboard',
-                isDarkPage,
-                $page.url.pathname,
-              )}"
-            >
-              <span class="text-2xl">🏆</span>
-              <span class="text-sm font-medium">{$t("nav.leaderboard")}</span>
-            </a>
-          {:else}
-            <!-- History -->
-            <a
-              href="/history"
-              class="flex flex-col items-center gap-1 py-2 px-4 rounded-xl transition-all {getNavItemClass(
-                '/history',
-                isDarkPage,
-                $page.url.pathname,
-              )}"
-            >
-              <span class="text-2xl">📅</span>
-              <span class="text-sm font-medium">{$t("nav.history")}</span>
-            </a>
-          {/if}
-
-          {#if ENABLE_SOCIAL}
-            <!-- Community -->
-            <a
-              href="/community"
-              class="relative flex flex-col items-center gap-1 py-2 px-4 rounded-xl transition-all {getNavItemClass(
-                '/community',
-                isDarkPage,
-                $page.url.pathname,
-              )}"
-            >
-              <span class="text-2xl">👥</span>
-              <span class="text-xs font-medium">{$t("nav.community")}</span>
-            </a>
-
-            <!-- Chat -->
-            <a
-              href="/chat"
-              class="relative flex flex-col items-center gap-1 py-2 px-4 rounded-xl transition-all {getNavItemClass(
-                '/chat',
-                isDarkPage,
-                $page.url.pathname,
-              )}"
-            >
-              <span class="text-2xl">💬</span>
-              <span class="text-xs font-medium">{$t("nav.chat")}</span>
-              {#if unreadMessageCount > 0}
-                <span
-                  class="absolute -top-1 right-1 bg-red-500 text-white text-2xs font-bold px-1.5 py-0.5 rounded-full border-2 border-white min-w-[1.25rem] text-center"
-                >
-                  {unreadMessageCount > 99 ? "99+" : unreadMessageCount}
-                </span>
-              {/if}
-            </a>
-          {/if}
-        </div>
+        <a
+          href="/pride"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-full text-sm font-medium transition-all {pathname === '/pride'
+            ? 'bg-sage text-white shadow-sm'
+            : 'text-muted-foreground hover:text-slate hover:bg-muted/70'}"
+        >
+          <Award class="w-4 h-4 shrink-0" />
+          <span>ความภูมิใจ</span>
+        </a>
       </div>
     </nav>
   {/if}
 </div>
-
-<style>
-  @keyframes bounce-short {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-5px);
-    }
-  }
-  .animate-bounce-short {
-    animation: bounce-short 2s infinite;
-  }
-</style>
