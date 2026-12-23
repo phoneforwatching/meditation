@@ -177,8 +177,14 @@
     return $locale === "th" ? "สวัสดีตอนเย็น" : "Good evening";
   }
 
-  // Format time nicely
+  // Format time nicely in Thai or English
   function formatMinutes(mins: number) {
+    if ($locale === "th") {
+      if (mins < 60) return `${mins} นาที`;
+      const hours = Math.floor(mins / 60);
+      const remaining = mins % 60;
+      return remaining > 0 ? `${hours} ชม. ${remaining} นาที` : `${hours} ชม.`;
+    }
     if (mins < 60) return `${mins}m`;
     const hours = Math.floor(mins / 60);
     const remaining = mins % 60;
@@ -485,12 +491,20 @@
                 </div>
               </div>
             </div>
-            <a
-              href="/timer"
-              class="inline-flex min-h-11 min-w-[9rem] items-center justify-center rounded-xl bg-gradient-to-r from-sage to-emerald-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-sage/30 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-sage/40"
-            >
-              {$t("dashboard.primaryCta")}
-            </a>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2.5">
+              <a
+                href="/timer"
+                class="inline-flex flex-1 sm:flex-none min-h-12 min-w-[9rem] items-center justify-center rounded-xl bg-gradient-to-r from-sage to-emerald-500 px-5 py-3 text-base font-semibold text-white shadow-lg shadow-sage/30 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-sage/40"
+              >
+                ⏱️ {$t("dashboard.primaryCta")}
+              </a>
+              <a
+                href="/log"
+                class="inline-flex flex-1 sm:flex-none min-h-12 items-center justify-center rounded-xl border border-sage/30 bg-white/90 px-4 py-3 text-base font-semibold text-sage hover:bg-sage/10 transition-colors"
+              >
+                📝 บันทึกเร็ว
+              </a>
+            </div>
           </div>
         </article>
       {:else}
@@ -512,25 +526,25 @@
                   {$t("dashboard.notMeditatedToday")}
                 </p>
                 {#if data.streak > 0}
-                  <p class="text-sm font-semibold text-amber-600">
+                  <p class="text-sm font-semibold text-amber-700">
                     {$locale === "th"
-                      ? `🔥 อย่าให้ streak ${data.streak} วันหลุดนะ — นั่งสักนิดวันนี้`
+                      ? `🔥 อย่าให้ต่อเนื่อง ${data.streak} วันหลุดนะ — นั่งสักนิดวันนี้`
                       : `🔥 Don't break your ${data.streak}-day streak — sit for a moment today`}
                   </p>
                 {:else}
-                  <p class="text-sm text-slate/70">
+                  <p class="text-sm text-slate/75">
                     {$t("dashboard.keepStreak")}
                   </p>
                 {/if}
                 <div class="flex flex-wrap gap-2">
                   <span
-                    class="rounded-full bg-peach/15 px-3 py-1 text-xs font-semibold text-peach"
+                    class="rounded-full bg-peach/15 px-3 py-1 text-sm font-semibold text-amber-800"
                   >
                     🔥 {data.streak}
                     {$t("dashboard.dayStreak")}
                   </span>
                   <span
-                    class="rounded-full bg-peach/15 px-3 py-1 text-xs font-semibold text-peach"
+                    class="rounded-full bg-peach/15 px-3 py-1 text-sm font-semibold text-amber-800"
                   >
                     ⏱️ {formatMinutes(data.totalMinutes)}
                     {$t("dashboard.total")}
@@ -538,12 +552,20 @@
                 </div>
               </div>
             </div>
-            <a
-              href="/timer"
-              class="inline-flex min-h-11 min-w-[9rem] items-center justify-center rounded-xl bg-gradient-to-r from-peach to-amber-400 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-peach/30 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-peach/40"
-            >
-              {$t("dashboard.primaryCta")}
-            </a>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2.5">
+              <a
+                href="/timer"
+                class="inline-flex flex-1 sm:flex-none min-h-12 min-w-[9rem] items-center justify-center rounded-xl bg-gradient-to-r from-sage to-emerald-500 px-5 py-3 text-base font-semibold text-white shadow-lg shadow-sage/30 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-sage/40"
+              >
+                ⏱️ {$t("dashboard.primaryCta")}
+              </a>
+              <a
+                href="/log"
+                class="inline-flex flex-1 sm:flex-none min-h-12 items-center justify-center rounded-xl border border-sage/30 bg-white/90 px-4 py-3 text-base font-semibold text-sage hover:bg-sage/10 transition-colors"
+              >
+                📝 บันทึกเร็ว
+              </a>
+            </div>
           </div>
         </article>
       {/if}
@@ -551,18 +573,18 @@
       <!-- Daily Goal -->
       <article class="rounded-2xl border border-sage/20 bg-white/85 p-4 shadow-md shadow-sage/5 sm:p-5">
         <div class="mb-3 flex items-center justify-between gap-3">
-          <h3 class="text-sm font-bold text-slate sm:text-base">{$t("dashboard.dailyGoal")}</h3>
-          <span class="rounded-full bg-sage/10 px-2.5 py-1 text-xs font-semibold text-sage">
-            {todayMinutes}/{dailyGoalMinutes}m
+          <h3 class="text-base font-bold text-slate">{$t("dashboard.dailyGoal")}</h3>
+          <span class="rounded-full bg-sage/10 px-3 py-1 text-sm font-semibold text-sage">
+            {todayMinutes}/{dailyGoalMinutes} {$locale === "th" ? "นาที" : "m"}
           </span>
         </div>
-        <div class="h-2.5 w-full overflow-hidden rounded-full bg-sage/10">
+        <div class="h-3 w-full overflow-hidden rounded-full bg-sage/10">
           <div
             class="h-full rounded-full bg-gradient-to-r from-sage to-emerald-500 transition-all duration-700"
             style={`width:${dailyGoalProgress}%`}
           ></div>
         </div>
-        <p class="mt-2 text-xs text-slate/70 sm:text-sm">
+        <p class="mt-2 text-sm text-slate/75">
           {#if goalRemainingMinutes === 0}
             {$t("dashboard.goalDone")}
           {:else}

@@ -133,6 +133,32 @@
   let bgMusic: HTMLAudioElement | null = null;
   let previewAudio: HTMLAudioElement | null = null;
   let isPreviewPlaying = false;
+  let wakeLock: WakeLockSentinel | null = null;
+
+  async function requestWakeLock() {
+    if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+    try {
+      if (!wakeLock || wakeLock.released) {
+        wakeLock = await navigator.wakeLock.request("screen");
+      }
+    } catch {
+      // Ignore if battery saver or browser denies wake lock
+    }
+  }
+
+  async function releaseWakeLock() {
+    if (!wakeLock) return;
+    try {
+      await wakeLock.release();
+    } catch {}
+    wakeLock = null;
+  }
+
+  function handleVisibilityChange() {
+    if (document.visibilityState === "visible" && isRunning && !isPaused) {
+      void requestWakeLock();
+    }
+  }
 
   function selectMusic(musicId: string) {
     stopPreview();
@@ -178,6 +204,7 @@
     }
     audio = new Audio("/bell.mp3");
     audio.load();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
   });
 
   let endTime: number;
@@ -227,6 +254,7 @@
     isPaused = false;
     completed = false;
 
+    void requestWakeLock();
     startBreathing();
 
     interval = setInterval(() => {
@@ -250,6 +278,7 @@
     isPaused = true;
     clearInterval(interval);
     stopBreathing();
+    void releaseWakeLock();
     if (bgMusic) bgMusic.pause();
   }
 
@@ -261,6 +290,7 @@
     vibrate(HAPTIC_PATTERNS.WARNING);
     clearInterval(interval);
     stopBreathing();
+    void releaseWakeLock();
     breathScale.set(BREATH_MIN, { duration: 600 });
     isRunning = false;
     isPaused = false;
@@ -285,6 +315,7 @@
   function finishTimer() {
     clearInterval(interval);
     stopBreathing();
+    void releaseWakeLock();
     completed = true;
     isRunning = false;
     if (isUnlimited) {
@@ -308,8 +339,12 @@
   }
 
   onDestroy(() => {
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    }
     if (interval) clearInterval(interval);
     stopBreathing();
+    void releaseWakeLock();
     if (bgMusic) {
       bgMusic.pause();
       bgMusic.currentTime = 0;
@@ -373,12 +408,12 @@
 
     // Minutes number
     ctx.fillStyle = "#4A7C59";
-    ctx.font = "bold 300px 'Sukhumvit Set', Inter, sans-serif";
+    ctx.font = "bold 300px 'Mitr', 'Anuphan', sans-serif";
     ctx.fillText(String(durationMinutes), W / 2, 1250);
 
     // Caption
     ctx.fillStyle = "#2C3E50";
-    ctx.font = "600 62px 'Sukhumvit Set', Inter, sans-serif";
+    ctx.font = "600 62px 'Mitr', 'Anuphan', sans-serif";
     ctx.fillText(
       $locale === "th" ? "นาทีแห่งความสงบ" : "minutes of calm",
       W / 2,
@@ -387,10 +422,10 @@
 
     // Wordmark + tagline
     ctx.fillStyle = "#4A7C59";
-    ctx.font = "bold 76px 'Sukhumvit Set', Inter, sans-serif";
-    ctx.fillText("BREATHE", W / 2, 1660);
+    ctx.font = "bold 76px 'Mitr', 'Anuphan', sans-serif";
+    ctx.fillText("นั่งสมาธิ แม่ญา", W / 2, 1660);
     ctx.fillStyle = "rgba(44,62,80,0.55)";
-    ctx.font = "44px 'Sukhumvit Set', Inter, sans-serif";
+    ctx.font = "44px 'Anuphan', sans-serif";
     ctx.fillText(
       $locale === "th" ? "ฝึกสมาธิทุกวัน" : "meditate every day",
       W / 2,

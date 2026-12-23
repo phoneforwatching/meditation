@@ -13,6 +13,11 @@ export async function load({ locals }) {
     });
 
     return {
-        profile: profile || { displayName: locals.user.displayName, bio: '', avatarUrl: null }
+        profile: {
+            displayName: profile?.displayName ?? locals.user.displayName ?? '',
+            bio: profile?.bio ?? '',
+            avatarUrl: profile?.avatarUrl ?? null,
+            dailyGoalMinutes: profile?.dailyGoalMinutes ?? 10,
+        }
     };
 }

@@ -1,7 +1,9 @@
+import { env } from '$env/dynamic/private';
 import { db } from '$lib/server/db';
 import { meditationSessions, profiles } from '$lib/server/schema';
 import { redirect, fail } from '@sveltejs/kit';
 import { broadcastNotification } from '$lib/server/notifications';
+import { notifyYaMeditationLogged } from '$lib/server/telegram';
 import { eq, sql, and, gt, isNotNull } from 'drizzle-orm';
 import { evaluateAchievements } from '$lib/achievements';
 import { getTreeStage } from '$lib/tree';
@@ -91,14 +93,18 @@ export const actions = {
         const [updated] = await db.update(profiles)
             .set({ totalMinutes: sql`${profiles.totalMinutes} + ${duration}` })
             .where(eq(profiles.userId, locals.user.id))
-            .returning({ displayName: profiles.displayName });
+            .returning({
+                displayName: profiles.displayName,
+                dailyGoalMinutes: profiles.dailyGoalMinutes,
+            });
 
         const userName = updated?.displayName || 'Someone';
+        const dailyGoalMinutes = updated?.dailyGoalMinutes ?? 10;
 
         // Re-aggregate after the insert to get exact post-log streak + session
         // count. This is the same shape as the dashboard's load(), so the
         // celebration can't disagree with what the dashboard renders.
-        const [afterAggRows, afterDayRows] = await Promise.all([
+        const [afterAggRows, afterDayRows, todayRows] = await Promise.all([
             db.select({
                 totalSessions: sql<number>`COUNT(*)`,
             })
@@ -109,9 +115,18 @@ export const actions = {
             })
                 .from(meditationSessions)
                 .where(completedFilter)
-                .groupBy(sql`DATE(${meditationSessions.completedAt})`)
+                .groupBy(sql`DATE(${meditationSessions.completedAt})`),
+            db.select({
+                todayMinutes: sql<number>`COALESCE(SUM(${meditationSessions.durationMinutes}), 0)`
+            })
+                .from(meditationSessions)
+                .where(and(
+                    completedFilter,
+                    sql`DATE(${meditationSessions.completedAt}) = CURRENT_DATE`
+                ))
         ]);
         const [afterAgg] = afterAggRows;
+        const todayMinutes = Number(todayRows[0]?.todayMinutes ?? duration);
 
         const afterStats = {
             totalMinutes: beforeStats.totalMinutes + duration,
@@ -130,6 +145,17 @@ export const actions = {
             `${userName} completed a ${duration} min meditation!`,
             '/'
         ).catch((e) => console.error('broadcastNotification failed:', e));
+
+        // Fire-and-forget Telegram confirmation for Ya when logging via web app.
+        const yaUserId = Number(env.HERMES_DEFAULT_USER_ID || '20');
+        if (locals.user.id === yaUserId) {
+            void notifyYaMeditationLogged({
+                durationMinutes: duration,
+                todayMinutes,
+                streakDays: afterStats.streak,
+                dailyGoalMinutes,
+            });
+        }
 
         const redirectParams = new URLSearchParams({
             logged: '1',

@@ -11,9 +11,15 @@
 
   let duration = 10;
   let type = "Breath";
-  let mood = 3;
+  let mood = 4;
   let selectedTags: string[] = [];
   let loading = false;
+
+  const durationPresets = [5, 10, 15, 20, 30, 45, 60];
+
+  function stepDuration(delta: number) {
+    duration = Math.min(600, Math.max(1, (Number(duration) || 10) + delta));
+  }
 
   $: if (durationParam) {
     duration = Number(durationParam);
@@ -99,19 +105,51 @@
         <input type="hidden" name="duration" value={duration} />
         <p class="text-xs text-slate/60 italic">{$t("log.recorded")}</p>
       {:else}
-        <div class="flex items-center gap-4">
-          <input
-            id="duration"
-            type="range"
-            min="1"
-            max="999"
-            bind:value={duration}
-            class="w-full accent-sage"
-            name="duration"
-          />
-          <span class="font-mono text-xl font-bold text-sage w-12 text-right"
-            >{duration}</span
-          >
+        <div class="space-y-3">
+          <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+            {#each durationPresets as preset}
+              <button
+                type="button"
+                on:click={() => (duration = preset)}
+                class="min-h-12 rounded-xl text-base font-semibold border transition-all active:scale-95 {duration === preset
+                  ? 'bg-sage text-white border-sage shadow-sm'
+                  : 'bg-cream/60 text-slate border-earth/25 hover:border-sage'}"
+              >
+                {preset}
+              </button>
+            {/each}
+          </div>
+          <div class="flex items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              on:click={() => stepDuration(-5)}
+              aria-label="ลด 5 นาที"
+              class="min-h-12 min-w-12 px-4 rounded-xl bg-cream border border-earth/25 text-lg font-bold text-slate hover:border-sage active:scale-95"
+            >
+              −5
+            </button>
+            <div class="flex items-baseline gap-2 bg-cream/60 border border-earth/25 rounded-xl px-4 py-2">
+              <input
+                id="duration"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="600"
+                bind:value={duration}
+                name="duration"
+                class="w-20 text-center font-mono text-2xl font-bold text-sage bg-transparent focus:outline-none"
+              />
+              <span class="text-base text-slate/70">{$t("log.minutes")}</span>
+            </div>
+            <button
+              type="button"
+              on:click={() => stepDuration(5)}
+              aria-label="เพิ่ม 5 นาที"
+              class="min-h-12 min-w-12 px-4 rounded-xl bg-cream border border-earth/25 text-lg font-bold text-slate hover:border-sage active:scale-95"
+            >
+              +5
+            </button>
+          </div>
         </div>
       {/if}
     </div>
@@ -153,7 +191,7 @@
             on:click={() => (mood = m)}
           >
             <span class="text-3xl">{moodEmojis[m]}</span>
-            <span class="text-2xs font-medium text-slate/70">
+            <span class="text-xs sm:text-sm font-medium text-slate/75">
               {$t(`log.moodLabels.${m}`)}
             </span>
           </button>
